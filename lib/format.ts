@@ -69,3 +69,42 @@ export function displayDate(value: string): string {
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
 }
+
+/** The tax already inside a tax-inclusive total. Rate is in hundredths of a percent. */
+export const taxWithin = (total: number, rate: number) =>
+  Math.round((total * rate) / (10_000 + rate));
+
+export const percent = (rate: number) => `${rate / 100}%`;
+
+export function addDays(date: string, days: number): string {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
+/** First day of the month that is `offset` months away from `date`. */
+export function monthStart(date: string, offset = 0): string {
+  const [year, month] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+}
+
+export const GROUPS = ["day", "week", "month"] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** First day of the day, Monday-based week or month that `date` falls in. */
+export function bucketOf(date: string, group: Group): string {
+  if (group === "day") return date;
+  if (group === "month") return monthStart(date);
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+export function bucketsBetween(from: string, to: string, group: Group): string[] {
+  const buckets: string[] = [];
+  let current = bucketOf(from, group);
+  while (current <= to) {
+    buckets.push(current);
+    current = group === "month" ? monthStart(current, 1) : addDays(current, group === "week" ? 7 : 1);
+  }
+  return buckets;
+}

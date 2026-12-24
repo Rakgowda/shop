@@ -29,16 +29,29 @@ Platforms such as Vercel don't keep files on disk. To host there, set `DATABASE_
 
 If the username or password has special characters, URL-encode them (`@` becomes `%40`).
 
+## What it does
+
+- Log sales, purchases, returns and damaged stock, with several items on one bill
+- Print bills or share them on WhatsApp
+- Track what customers owe you and what you owe suppliers
+- Reports, expenses, expiry dates, low stock warnings, product photos
+- Find products with a barcode scanner or the phone camera (the camera needs https, or localhost)
+- Import products from CSV, and export everything to CSV
+- Staff accounts that can log sales and returns but not see buy prices or profit
+
 ## How the numbers work
 
-- Stock is everything bought minus everything sold. You can't sell more than you have.
-- Profit on sales is sales income minus the average buying cost of the items sold.
+- Stock is purchases plus returns, minus sales and damaged stock. It can't go below zero.
+- Prices include tax. Each bill shows the tax inside the total, using the product's rate.
+- Profit is sales without tax, minus the average cost (without tax) of what was sold, damaged stock and expenses. If you can't claim back tax on purchases, leave product tax rates empty.
+- Expiry warnings assume you sell the stock that expires soonest first, and never sell expired stock.
 - Money is stored in whole cents or paise, and quantities to 3 decimals.
 
 ## Layout
 
 - `app/`: pages
 - `components/`: forms and lists
-- `lib/`: database, sign-in, queries and server actions
+- `lib/`: database, sign-in, queries and server actions (`lib/actions/`)
+- `lib/migrations.ts`: database changes, applied automatically when the site starts being used
 
 `npm test` runs the unit tests and `npm run typecheck` checks types.

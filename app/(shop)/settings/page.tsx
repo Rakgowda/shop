@@ -1,0 +1,73 @@
+import { DeleteButton } from "@/components/delete-button";
+import { ImportForm, ShopForm, StaffForm } from "@/components/owner-forms";
+import { removeStaff } from "@/lib/actions/settings";
+import { requireOwner } from "@/lib/auth";
+import { all } from "@/lib/db";
+
+export const metadata = { title: "Settings" };
+
+const EXPORTS = [
+  ["products", "Products"],
+  ["log", "Log"],
+  ["credit", "Credit"],
+  ["payments", "Payments"],
+  ["expenses", "Expenses"],
+];
+
+export default async function Settings() {
+  const user = await requireOwner();
+  const staff = await all<{ id: number; name: string; email: string }>(
+    "SELECT id, name, email FROM users WHERE owner_id = ? ORDER BY name",
+    [user.shop_id],
+  );
+  return (
+    <>
+      <h1>Settings</h1>
+      <div className="halves">
+        <div>
+          <section>
+            <h2>Shop details</h2>
+            <p>These appear on your bills.</p>
+            <ShopForm user={user} />
+          </section>
+        </div>
+        <div>
+          <section>
+            <h2>Staff</h2>
+            <p>Staff can log sales and returns and look up products. They can't see buy prices, profit or reports.</p>
+            {staff.length > 0 && (
+              <ul className="low-list lined">
+                {staff.map((person) => (
+                  <li key={person.id}>
+                    <span>{person.name} <small>{person.email}</small></span>
+                    <DeleteButton id={person.id} action={removeStaff} label={`Remove ${person.name}`}
+                      confirmText={`Remove ${person.name}? They'll be signed out and can't sign in again. Sales they logged stay.`}>
+                      Remove
+                    </DeleteButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <details><summary>Add a staff member</summary><StaffForm /></details>
+          </section>
+          <section>
+            <h2>Export</h2>
+            <p>Download your records as CSV files, which open in Excel and Google Sheets.</p>
+            <p className="actions">
+              {EXPORTS.map(([file, name]) => <a key={file} href={`/export/${file}`} className="button" download>{name}</a>)}
+            </p>
+          </section>
+          <section id="import">
+            <h2>Import products</h2>
+            <p>
+              Use a CSV file with these columns: Name, Buy price, Sell price, and any of Product code, Barcode,
+              Category, Unit, Tax %, Low stock level, Stock and Notes. The products export has the same layout.
+            </p>
+            <p>A product with the same name is updated. Its stock isn&apos;t changed.</p>
+            <ImportForm />
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

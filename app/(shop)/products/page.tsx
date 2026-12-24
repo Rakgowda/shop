@@ -7,20 +7,23 @@ import { listProducts } from "@/lib/queries";
 
 export const metadata = { title: "Products" };
 
-type Props = { searchParams: Promise<{ q?: string | string[] }> };
+type Props = { searchParams: Promise<{ q?: string | string[]; removed?: string }> };
 
 export default async function Products({ searchParams }: Props) {
   const user = await requireUser();
-  const { q } = await searchParams;
+  const owner = user.role === "owner";
+  const { q, removed } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
-  const products = await listProducts(user.id, search);
+  const showRemoved = owner && removed === "1";
+  const products = await listProducts(user.shop_id, search, showRemoved);
   return (
     <>
       <div className="heading">
-        <h1>Products</h1>
-        <Link href="/products/new" className="button primary">Add product</Link>
+        <h1>{showRemoved ? "Removed products" : "Products"}</h1>
+        {owner && !showRemoved && <Link href="/products/new" className="button primary">Add product</Link>}
       </div>
       <Form action="/products" className="filters">
+        {showRemoved && <input type="hidden" name="removed" value="1" />}
         <label>
           Search by name, code or category
           <input type="search" name="q" defaultValue={search} />
@@ -32,6 +35,7 @@ export default async function Products({ searchParams }: Props) {
           {products.map((p) => (
             <li key={p.id}>
               <Link href={`/products/${p.id}`}>
+                {p.photo > 0 && <img src={`/photos/${p.id}?v=${p.photo}`} alt="" loading="lazy" />}
                 <span className="product-name">{p.name}</span>
                 <span className="product-meta">{[p.category, p.sku].filter(Boolean).join(", ")}</span>
                 <Stock product={p} />
@@ -44,7 +48,14 @@ export default async function Products({ searchParams }: Props) {
         <p>
           {search
             ? <>No products match “{search}”. <Link href="/products">Show all products</Link></>
-            : "No products yet. Add one to start logging."}
+            : showRemoved ? "You haven't removed any products." : "No products yet."}
+        </p>
+      )}
+      {owner && (
+        <p className="after-list">
+          {showRemoved
+            ? <Link href="/products">Back to products</Link>
+            : <Link href="/products?removed=1">Removed products</Link>}
         </p>
       )}
     </>

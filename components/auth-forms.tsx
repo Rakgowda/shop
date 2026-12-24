@@ -1,6 +1,6 @@
 "use client";
 
-import { requestReset, resetPassword, signIn, signUp } from "@/lib/actions";
+import { requestReset, resetPassword, signIn, signUp } from "@/lib/actions/account";
 import { CURRENCIES } from "@/lib/format";
 import { Feedback } from "./feedback";
 import { useSubmit } from "./use-submit";

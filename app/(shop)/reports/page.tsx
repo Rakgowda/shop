@@ -1,0 +1,143 @@
+import Form from "next/form";
+import Link from "next/link";
+import { SalesChart } from "@/components/sales-chart";
+import { requireOwner } from "@/lib/auth";
+import { addDays, bucketsBetween, displayDate, GROUPS, isDate, money, monthStart, quantity, today, type Group } from "@/lib/format";
+import { listProducts, report } from "@/lib/queries";
+
+export const metadata = { title: "Reports" };
+
+const MAX_BARS = 100;
+const NAMES: Record<Group, string> = { day: "Day", week: "Week", month: "Month" };
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function Reports({ searchParams }: Props) {
+  const user = await requireOwner();
+  const query = await searchParams;
+  const date = today(user.timezone);
+  const valid = (value: unknown): value is string =>
+    typeof value === "string" && isDate(value) && value >= "2000-01-01" && value <= date;
+  let from = valid(query.from) ? query.from : monthStart(date);
+  let to = valid(query.to) ? query.to : date;
+  if (from > to) [from, to] = [to, from];
+  let group: Group = GROUPS.find((option) => option === query.group) ?? "day";
+  // Too many bars can't be read, so long periods step up to weeks or months.
+  while (group !== "month" && bucketsBetween(from, to, group).length > MAX_BARS)
+    group = GROUPS[GROUPS.indexOf(group) + 1];
+
+  const [{ totals, series, products }, stocked] = await Promise.all([
+    report(user.shop_id, from, to, group),
+    listProducts(user.shop_id),
+  ]);
+  const cash = (value: number) => money(value, user.currency);
+  const label = (bucket: string) =>
+    group === "month"
+      ? displayDate(bucket).replace(/^\d+ /, "")
+      : group === "week" ? `Week of ${displayDate(bucket)}` : displayDate(bucket);
+  const best = products.filter((p) => p.sold > 0).sort((a, b) => b.earned - a.earned).slice(0, 10);
+  const sold = new Set(products.filter((p) => p.sold > 0).map((p) => p.id));
+  const still = stocked.filter((p) => p.stock > 0 && !sold.has(p.id));
+  const active = series.filter((row) => row.earned || row.spent || row.expenses || row.profit);
+  const lastMonth = monthStart(date, -1);
+  const presets = [
+    ["This month", monthStart(date), date, "day"],
+    ["Last month", lastMonth, addDays(monthStart(date), -1), "day"],
+    ["Last 3 months", monthStart(date, -2), date, "week"],
+    ["This year", `${date.slice(0, 4)}-01-01`, date, "month"],
+  ];
+
+  return (
+    <>
+      <h1>Reports</h1>
+      <p className="actions">
+        {presets.map(([name, start, end, by]) => (
+          <Link key={name} href={`/reports?from=${start}&to=${end}&group=${by}`}
+            aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
+        ))}
+      </p>
+      <Form key={`${from}${to}${group}`} action="/reports" className="filters">
+        <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
+        <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
+        <label>
+          Group by
+          <select name="group" defaultValue={group}>
+            {GROUPS.map((option) => <option key={option} value={option}>{NAMES[option]}</option>)}
+          </select>
+        </label>
+        <button>Show</button>
+      </Form>
+
+      <section>
+        <dl className="figures">
+          <div><dt>Sold</dt><dd>{cash(totals.earned)}</dd></div>
+          <div><dt>Bought</dt><dd>{cash(totals.spent)}</dd></div>
+          <div><dt>Expenses</dt><dd>{cash(totals.expenses)}</dd></div>
+          {totals.damage > 0 && <div><dt>Damaged stock</dt><dd>{cash(totals.damage)}</dd></div>}
+          <div><dt>Profit</dt><dd>{cash(totals.profit)}</dd></div>
+          {(totals.taxCharged !== 0 || totals.taxPaid !== 0) && (
+            <>
+              <div><dt>Tax in sales</dt><dd>{cash(totals.taxCharged)}</dd></div>
+              <div><dt>Tax in purchases</dt><dd>{cash(totals.taxPaid)}</dd></div>
+            </>
+          )}
+        </dl>
+        <small>Profit is sales without tax, minus the average cost of what was sold, damaged stock and expenses.</small>
+      </section>
+
+      <section>
+        <h2>Sales by {NAMES[group].toLowerCase()}</h2>
+        {active.length ? (
+          <>
+            <SalesChart currency={user.currency}
+              bars={series.map((row) => ({ label: label(row.bucket), value: row.earned }))} />
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>{NAMES[group]}</th><th>Sold</th><th>Bought</th><th>Expenses</th><th>Profit</th></tr></thead>
+                <tbody>
+                  {active.map((row) => (
+                    <tr key={row.bucket}>
+                      <th>{label(row.bucket)}</th>
+                      <td>{cash(row.earned)}</td><td>{cash(row.spent)}</td>
+                      <td>{cash(row.expenses)}</td><td>{cash(row.profit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : <p>Nothing was logged in this period.</p>}
+      </section>
+
+      <div className="halves">
+        <section>
+          <h2>Best sellers</h2>
+          {best.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Product</th><th>Quantity</th><th>Sold</th><th>Profit</th></tr></thead>
+                <tbody>
+                  {best.map((p) => (
+                    <tr key={p.id}>
+                      <th><Link href={`/products/${p.id}`}>{p.name}</Link></th>
+                      <td>{quantity(p.sold)} {p.unit}</td><td>{cash(p.earned)}</td><td>{cash(p.profit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p>No sales in this period.</p>}
+        </section>
+        <section>
+          <h2>In stock but not selling</h2>
+          {still.length ? (
+            <ul className="low-list lined">
+              {still.map((p) => (
+                <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><span>{quantity(p.stock)} {p.unit}</span></li>
+              ))}
+            </ul>
+          ) : <p>Everything in stock had at least one sale.</p>}
+        </section>
+      </div>
+    </>
+  );
+}

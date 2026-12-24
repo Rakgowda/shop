@@ -1,4 +1,4 @@
-import type { Result } from "@/lib/actions";
+import type { Result } from "@/lib/types";
 
 export function Feedback({ result }: { result: Result }) {
   return (

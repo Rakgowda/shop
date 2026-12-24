@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isDate, lineTotal, moneyInput, parseMoney, parseQty, today } from "../lib/format.ts";
+import {
+  bucketOf,
+  bucketsBetween,
+  isDate,
+  lineTotal,
+  moneyInput,
+  monthStart,
+  parseMoney,
+  parseQty,
+  taxWithin,
+  today,
+} from "../lib/format.ts";
 
 test("parses money into whole minor units", () => {
   assert.equal(parseMoney("12.5"), 1250);
@@ -31,4 +42,20 @@ test("today follows the shop's time zone", () => {
   const now = new Date("2026-01-01T20:00:00Z");
   assert.equal(today("Asia/Kolkata", now), "2026-01-02");
   assert.equal(today("America/New_York", now), "2026-01-01");
+});
+
+test("finds the tax inside an inclusive price", () => {
+  assert.equal(taxWithin(11800, 1800), 1800);
+  assert.equal(taxWithin(11800, 0), 0);
+});
+
+test("groups dates into Monday weeks and months", () => {
+  assert.equal(bucketOf("2026-03-01", "week"), "2026-02-23");
+  assert.equal(bucketOf("2026-03-02", "week"), "2026-03-02");
+  assert.equal(monthStart("2026-01-31", -1), "2025-12-01");
+  assert.deepEqual(bucketsBetween("2025-12-15", "2026-02-01", "month"), [
+    "2025-12-01",
+    "2026-01-01",
+    "2026-02-01",
+  ]);
 });

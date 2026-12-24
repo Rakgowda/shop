@@ -4,19 +4,12 @@ import { promisify } from "node:util";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { all, db, run } from "./db";
+import { all, run, write } from "./db";
+import type { User } from "./types";
 
 const COOKIE = "shop_session";
 const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
-
-export type User = {
-  id: number;
-  email: string;
-  shop_name: string;
-  currency: string;
-  timezone: string;
-};
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
@@ -60,8 +53,12 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [user] = await all<User>(
-    `SELECT u.id, u.email, u.shop_name, u.currency, u.timezone
-     FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id AS account_id, o.id AS shop_id,
+       CASE WHEN u.owner_id IS NULL THEN 'owner' ELSE 'staff' END AS role,
+       u.name, u.email, o.shop_name, o.currency, o.timezone, o.address, o.phone, o.tax_number
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     JOIN users o ON o.id = COALESCE(u.owner_id, u.id)
      WHERE s.token_hash = ? AND s.expires_at > ?`,
     [hashToken(token), Date.now()],
   );
@@ -71,6 +68,30 @@ export const currentUser = cache(async (): Promise<User | null> => {
 export async function requireUser(): Promise<User> {
   return (await currentUser()) ?? redirect("/signin");
 }
+
+/** For anything staff shouldn't see or change. */
+export async function requireOwner(): Promise<User> {
+  const user = await requireUser();
+  if (user.role !== "owner") redirect("/");
+  return user;
+}
+
+const MAX_ATTEMPTS = 10;
+const ATTEMPT_WINDOW_MS = 15 * 60_000;
+
+/** Counts a sign-in attempt before the password is checked. False means wait. */
+export async function allowAttempt(email: string): Promise<boolean> {
+  const now = Date.now();
+  await run("DELETE FROM attempts WHERE reset_at < ?", [now]);
+  const [row] = await all<{ count: number }>(
+    `INSERT INTO attempts (key, count, reset_at) VALUES (?, 1, ?)
+     ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count`,
+    [email, now + ATTEMPT_WINDOW_MS],
+  );
+  return row.count <= MAX_ATTEMPTS;
+}
+
+export const clearAttempts = (email: string) => run("DELETE FROM attempts WHERE key = ?", [email]);
 
 const RESET_MS = 3_600_000;
 
@@ -97,16 +118,18 @@ export async function isResetTokenValid(token: string): Promise<boolean> {
 export async function applyPasswordReset(token: string, password: string): Promise<number | null> {
   const args = [hashToken(token), Date.now()];
   const hash = await hashPassword(password);
-  const [updated] = await (await db()).batch(
-    [
+  return write(async (tx) => {
+    const [reset] = await all<{ user_id: number }>(RESET_USER, args, tx);
+    if (!reset) return null;
+    await tx.batch([
+      { sql: "UPDATE users SET password = ? WHERE id = ?", args: [hash, reset.user_id] },
+      { sql: "DELETE FROM sessions WHERE user_id = ?", args: [reset.user_id] },
+      { sql: "DELETE FROM password_resets WHERE user_id = ?", args: [reset.user_id] },
       {
-        sql: `UPDATE users SET password = ? WHERE id = (${RESET_USER}) RETURNING id`,
-        args: [hash, ...args],
+        sql: "DELETE FROM attempts WHERE key = (SELECT email FROM users WHERE id = ?)",
+        args: [reset.user_id],
       },
-      { sql: `DELETE FROM sessions WHERE user_id = (${RESET_USER})`, args },
-      { sql: "DELETE FROM password_resets WHERE token_hash = ?", args: [args[0]] },
-    ],
-    "write",
-  );
-  return updated.rows.length ? Number(updated.rows[0].id) : null;
+    ]);
+    return reset.user_id;
+  });
 }

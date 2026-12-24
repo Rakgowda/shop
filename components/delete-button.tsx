@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import type { Result } from "@/lib/actions";
+import type { Result } from "@/lib/types";
 
 type Props = {
   id: number;
