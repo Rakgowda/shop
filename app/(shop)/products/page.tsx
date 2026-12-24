@@ -1,0 +1,52 @@
+import Form from "next/form";
+import Link from "next/link";
+import { Stock } from "@/components/stock";
+import { requireUser } from "@/lib/auth";
+import { money } from "@/lib/format";
+import { listProducts } from "@/lib/queries";
+
+export const metadata = { title: "Products" };
+
+type Props = { searchParams: Promise<{ q?: string | string[] }> };
+
+export default async function Products({ searchParams }: Props) {
+  const user = await requireUser();
+  const { q } = await searchParams;
+  const search = typeof q === "string" ? q.trim() : "";
+  const products = await listProducts(user.id, search);
+  return (
+    <>
+      <div className="heading">
+        <h1>Products</h1>
+        <Link href="/products/new" className="button primary">Add product</Link>
+      </div>
+      <Form action="/products" className="filters">
+        <label>
+          Search by name, code or category
+          <input type="search" name="q" defaultValue={search} />
+        </label>
+        <button>Search</button>
+      </Form>
+      {products.length ? (
+        <ul className="shelf">
+          {products.map((p) => (
+            <li key={p.id}>
+              <Link href={`/products/${p.id}`}>
+                <span className="product-name">{p.name}</span>
+                <span className="product-meta">{[p.category, p.sku].filter(Boolean).join(", ")}</span>
+                <Stock product={p} />
+                <span className="tag"><strong>{money(p.sell_price, user.currency)}</strong> / {p.unit}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>
+          {search
+            ? <>No products match “{search}”. <Link href="/products">Show all products</Link></>
+            : "No products yet. Add one to start logging."}
+        </p>
+      )}
+    </>
+  );
+}

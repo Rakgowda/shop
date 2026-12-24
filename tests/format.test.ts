@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isDate, lineTotal, moneyInput, parseMoney, parseQty, today } from "../lib/format.ts";
+
+test("parses money into whole minor units", () => {
+  assert.equal(parseMoney("12.5"), 1250);
+  assert.equal(parseMoney("0.29"), 29);
+  assert.equal(parseMoney(" 7 "), 700);
+  for (const bad of ["", "-1", "1.234", "1e3", "abc", "."]) assert.equal(parseMoney(bad), null);
+});
+
+test("parses quantities to three decimals", () => {
+  assert.equal(parseQty("0.1"), 100);
+  assert.equal(parseQty("2.125"), 2125);
+  assert.equal(parseQty("0.0001"), null);
+});
+
+test("line totals round to the nearest minor unit", () => {
+  assert.equal(lineTotal(3000, 1999), 5997);
+  assert.equal(lineTotal(333, 100), 33);
+  assert.equal(moneyInput(5997), "59.97");
+});
+
+test("rejects dates that do not exist", () => {
+  assert.equal(isDate("2026-02-28"), true);
+  assert.equal(isDate("2026-02-30"), false);
+  assert.equal(isDate("28/02/2026"), false);
+});
+
+test("today follows the shop's time zone", () => {
+  const now = new Date("2026-01-01T20:00:00Z");
+  assert.equal(today("Asia/Kolkata", now), "2026-01-02");
+  assert.equal(today("America/New_York", now), "2026-01-01");
+});
