@@ -68,7 +68,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
           </section>
           <section>
             <h2>Bills</h2>
-            <BillList bills={bills} currency={user.currency} />
+            <BillList bills={bills} currency={user.currency} today={today(user.timezone)} />
             {bills.length === 100 && <p>Showing the latest 100.</p>}
           </section>
         </div>

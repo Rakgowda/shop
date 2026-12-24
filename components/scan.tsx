@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Icon } from "./icons";
 
 /** Reads one barcode with the camera. Needs https or localhost, as browsers require. */
 export function ScanButton({ onScan }: { onScan: (code: string) => void }) {
@@ -35,7 +36,7 @@ export function ScanButton({ onScan }: { onScan: (code: string) => void }) {
 
   return (
     <>
-      <button type="button" onClick={open}>Scan</button>
+      <button type="button" className="scan" onClick={open}><Icon name="scan" />Scan</button>
       <dialog ref={dialog} aria-label="Scan a barcode" onClose={() => stop.current?.()}>
         {error ? <p className="feedback error">{error}</p> : <p>Point the camera at the barcode.</p>}
         <video ref={video} muted playsInline />

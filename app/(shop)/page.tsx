@@ -13,12 +13,13 @@ export default async function Home() {
   const kinds = owner ? [...KINDS] : STAFF_KINDS;
   const date = today(user.timezone);
   const { from, to } = monthRange(date);
-  const [products, bills, parties, expiring, month] = await Promise.all([
+  const [products, bills, parties, expiring, month, day] = await Promise.all([
     listProducts(user.shop_id),
     listBills(user.shop_id, { kinds }, 8),
     listParties(user.shop_id),
     listExpiring(user.shop_id, soon(date)),
     owner ? report(user.shop_id, from, to, "month") : null,
+    owner ? report(user.shop_id, date, date, "day") : null,
   ]);
 
   if (!products.length)
@@ -35,24 +36,29 @@ export default async function Home() {
       </div>
     );
 
+  const recent = [...new Set(bills.flatMap((bill) => bill.lines.map((line) => line.product_id)))].slice(0, 6);
+  const cash = (value: number) => money(value, user.currency);
   const low = products.filter((p) => p.stock <= p.low_stock);
   return (
     <div className="split">
       <section>
         <h1>{owner ? "Log a buy or sell" : "Log a sale"}</h1>
         <LogForm products={forForm(products, user)} people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id}
-          today={date} kinds={kinds} />
+          today={date} kinds={kinds} recent={recent} />
       </section>
       <div>
-        {month && (
+        {month && day && (
           <section>
-            <div className="heading"><h2>This month</h2><Link href="/reports">See reports</Link></div>
-            <dl className="figures">
-              <div><dt>Sold</dt><dd>{money(month.totals.earned, user.currency)}</dd></div>
-              <div><dt>Bought</dt><dd>{money(month.totals.spent, user.currency)}</dd></div>
-              <div><dt>Expenses</dt><dd>{money(month.totals.expenses, user.currency)}</dd></div>
-              <div><dt>Profit</dt><dd>{money(month.totals.profit, user.currency)}</dd></div>
-            </dl>
+            <div className="heading"><h2>How it&apos;s going</h2><Link href="/reports">See reports</Link></div>
+            <table className="summary">
+              <thead><tr><th><span className="sr-only">Amount</span></th><th>Today</th><th>This month</th></tr></thead>
+              <tbody>
+                <tr><th>Sold</th><td>{cash(day.totals.earned)}</td><td>{cash(month.totals.earned)}</td></tr>
+                <tr><th>Bought</th><td>{cash(day.totals.spent)}</td><td>{cash(month.totals.spent)}</td></tr>
+                <tr><th>Expenses</th><td>{cash(day.totals.expenses)}</td><td>{cash(month.totals.expenses)}</td></tr>
+                <tr className="sum"><th>Profit</th><td>{cash(day.totals.profit)}</td><td>{cash(month.totals.profit)}</td></tr>
+              </tbody>
+            </table>
           </section>
         )}
         {expiring.length > 0 && (
@@ -83,7 +89,7 @@ export default async function Home() {
         <section>
           <div className="heading"><h2>Latest entries</h2><Link href="/log">See full log</Link></div>
           {bills.length
-            ? <BillList bills={bills} currency={user.currency} />
+            ? <BillList bills={bills} currency={user.currency} today={date} />
             : <p>Nothing logged yet. Entries will show here.</p>}
         </section>
       </div>

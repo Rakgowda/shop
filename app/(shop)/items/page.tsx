@@ -1,8 +1,9 @@
 import Form from "next/form";
 import Link from "next/link";
+import { Periods } from "@/components/periods";
 import { requireOwner } from "@/lib/auth";
 import { countBags } from "@/lib/bags";
-import { addDays, bucketOf, displayDate, money, monthStart, quantity, taxName, today } from "@/lib/format";
+import { displayDate, money, quantity, taxName, today } from "@/lib/format";
 import { listItems, readItemFilter, type Item } from "@/lib/items";
 import { listProducts } from "@/lib/queries";
 
@@ -48,14 +49,6 @@ export default async function Items({ searchParams }: Props) {
     if (category) params.set("category", category);
     return params;
   };
-  const yesterday = addDays(date, -1);
-  const presets = [
-    ["Today", date, date],
-    ["Yesterday", yesterday, yesterday],
-    ["This week", bucketOf(date, "week"), date],
-    ["This month", monthStart(date), date],
-    ["Last month", monthStart(date, -1), addDays(monthStart(date), -1)],
-  ];
   const amount = (qty: number, unit: string, bags: number) =>
     qty || bags ? <>{quantity(qty)} {unit}{bags !== 0 && <small>{countBags(bags)}</small>}</> : "–";
   const totals = (key: "bought" | "sold" | "damaged", bags = 0) => (
@@ -68,12 +61,7 @@ export default async function Items({ searchParams }: Props) {
   return (
     <>
       <h1>Items bought and sold</h1>
-      <p className="actions">
-        {presets.map(([name, start, end]) => (
-          <Link key={name} href={`/items?${address(start, end)}`}
-            aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
-        ))}
-      </p>
+      <Periods today={date} from={from} to={to} href={(start, end) => `/items?${address(start, end)}`} />
       <Form key={String(address(from, to))} action="/items" className="filters">
         <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
         <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
@@ -114,19 +102,19 @@ export default async function Items({ searchParams }: Props) {
                   {items.map((item) => (
                     <tr key={item.id}>
                       <th><Link href={`/log?product=${item.id}&from=${from}&to=${to}`}>{item.name}</Link></th>
-                      <td>{amount(item.bought, item.unit, item.bags_bought)}</td>
+                      <td data-label="Bought">{amount(item.bought, item.unit, item.bags_bought)}</td>
                       <td>{item.spent ? cash(item.spent) : "–"}</td>
-                      <td>{amount(item.sold, item.unit, item.bags_sold)}</td>
+                      <td data-label="Sold">{amount(item.sold, item.unit, item.bags_sold)}</td>
                       <td>{item.earned ? cash(item.earned) : "–"}</td>
-                      {damage && <td>{amount(item.damaged, item.unit, 0)}</td>}
-                      <td>{quantity(item.stock)} {item.unit}</td>
+                      {damage && <td data-label="Damaged" className={item.damaged ? undefined : "none"}>{amount(item.damaged, item.unit, 0)}</td>}
+                      <td data-label="In stock">{quantity(item.stock)} {item.unit}</td>
                     </tr>
                   ))}
                   <tr className="sum">
                     <th>Total</th>
-                    <td>{totals("bought", sum("bags_bought"))}</td><td>{cash(sum("spent"))}</td>
-                    <td>{totals("sold", sum("bags_sold"))}</td><td>{cash(sum("earned"))}</td>
-                    {damage && <td>{totals("damaged")}</td>}<td />
+                    <td data-label="Bought">{totals("bought", sum("bags_bought"))}</td><td>{cash(sum("spent"))}</td>
+                    <td data-label="Sold">{totals("sold", sum("bags_sold"))}</td><td>{cash(sum("earned"))}</td>
+                    {damage && <td data-label="Damaged">{totals("damaged")}</td>}<td />
                   </tr>
                 </tbody>
               </table>

@@ -2,32 +2,61 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { Icon, type IconName } from "./icons";
 
-const STAFF_LINKS = [
-  ["/", "Home"],
-  ["/products", "Products"],
-  ["/log", "Log"],
+type Item = [href: string, label: string, icon: IconName];
+const STAFF_LINKS: Item[] = [
+  ["/", "Home", "home"],
+  ["/products", "Products", "products"],
+  ["/log", "Log", "log"],
 ];
-const OWNER_LINKS = [
+const OWNER_LINKS: Item[] = [
   ...STAFF_LINKS,
-  ["/items", "Items"],
-  ["/credit", "Credit"],
-  ["/expenses", "Expenses"],
-  ["/closing", "Cash"],
-  ["/reports", "Reports"],
-  ["/settings", "Settings"],
+  ["/credit", "Credit", "credit"],
+  ["/items", "Items", "items"],
+  ["/expenses", "Expenses", "expenses"],
+  ["/closing", "Cash", "cash"],
+  ["/reports", "Reports", "reports"],
+  ["/settings", "Settings", "settings"],
 ];
+/** How many links fit in the bar under a phone screen, next to "More". */
+const TABS = 4;
 
 export function Nav({ owner }: { owner: boolean }) {
   const path = usePathname();
+  const more = useRef<HTMLDialogElement>(null);
+  const links = owner ? OWNER_LINKS : STAFF_LINKS;
+  const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const link = ([href, label, icon]: Item) => (
+    <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}
+      onClick={() => more.current?.close()}>
+      <Icon name={icon} />{label}
+    </Link>
+  );
+  const rest = links.slice(TABS);
   return (
-    <nav aria-label="Main">
-      {(owner ? OWNER_LINKS : STAFF_LINKS).map(([href, label]) => {
-        const active = href === "/" ? path === "/" : path.startsWith(href);
-        return (
-          <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav className="side" aria-label="Main">{links.map(link)}</nav>
+      <nav className="tabs" aria-label="Main">
+        {links.slice(0, TABS).map(link)}
+        {rest.length > 0 && (
+          <>
+            <button type="button" aria-haspopup="dialog" className={rest.some(([href]) => isActive(href)) ? "current" : ""}
+              onClick={() => more.current?.showModal()}>
+              <Icon name="more" />More
+            </button>
+            <dialog ref={more} className="sheet" aria-label="More pages"
+              // The dialog itself is only hit when the tap lands outside its contents.
+              onClick={(event) => event.target === event.currentTarget && more.current?.close()}>
+              <div>
+                {rest.map(link)}
+                <button type="button" onClick={() => more.current?.close()}>Close</button>
+              </div>
+            </dialog>
+          </>
+        )}
+      </nav>
+    </>
   );
 }

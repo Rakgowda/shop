@@ -1,8 +1,9 @@
 import Form from "next/form";
 import Link from "next/link";
 import { BillList } from "@/components/bill-list";
+import { Periods } from "@/components/periods";
 import { requireUser } from "@/lib/auth";
-import { isDate } from "@/lib/format";
+import { isDate, today } from "@/lib/format";
 import { listBills, listProducts } from "@/lib/queries";
 import { isKind, KIND_LABEL, KINDS, STAFF_KINDS } from "@/lib/types";
 
@@ -32,10 +33,9 @@ export default async function Log({ searchParams }: Props) {
     listBills(user.shop_id, { ...filter, kinds: kind ? [kind] : allowed }, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
   ]);
   const bills = rows.slice(0, PAGE_SIZE);
-  const pageLink = (number: number) => {
+  const link = (changes: Record<string, string>) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({ ...filter, kind })) if (value) params.set(key, String(value));
-    params.set("page", String(number));
+    for (const [key, value] of Object.entries({ ...filter, kind, ...changes })) if (value) params.set(key, String(value));
     return `/log?${params}`;
   };
   const filtered = Object.values({ ...filter, kind }).some(Boolean);
@@ -43,6 +43,7 @@ export default async function Log({ searchParams }: Props) {
   return (
     <>
       <h1>Log</h1>
+      <Periods today={today(user.timezone)} from={filter.from} to={filter.to} href={(from, to) => link({ from, to })} />
       <Form key={JSON.stringify({ ...filter, kind })} action="/log" className="filters">
         <label>
           Product
@@ -64,13 +65,13 @@ export default async function Log({ searchParams }: Props) {
         {filtered && <Link href="/log">Clear filters</Link>}
       </Form>
       {bills.length ? (
-        <BillList bills={bills} currency={user.currency} />
+        <BillList bills={bills} currency={user.currency} today={today(user.timezone)} />
       ) : (
         <p>{filtered || page > 1 ? "No entries match these filters." : "Nothing logged yet. Log your first entry from Home."}</p>
       )}
       <nav className="pager" aria-label="Log pages">
-        {page > 1 && <Link href={pageLink(page - 1)}>Newer</Link>}
-        {rows.length > PAGE_SIZE && <Link href={pageLink(page + 1)}>Older</Link>}
+        {page > 1 && <Link className="button" href={link({ page: String(page - 1) })}>Newer</Link>}
+        {rows.length > PAGE_SIZE && <Link className="button" href={link({ page: String(page + 1) })}>Older</Link>}
       </nav>
     </>
   );

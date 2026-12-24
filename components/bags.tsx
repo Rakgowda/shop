@@ -99,7 +99,7 @@ export function BagCounter({ bags, tare, unit, onChange, onClose }: Props) {
           onChange={(event) => onChange({ tare: event.target.value })} />
         <small>Taken off every bag, such as 0.5</small>
       </label>
-      <button type="button" className="delete" onClick={() => {
+      <button type="button" className="quiet" onClick={() => {
         if (!bags.length || confirm("Remove the bag list and keep only the total?")) onClose();
       }}>Type the total instead</button>
     </fieldset>

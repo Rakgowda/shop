@@ -1,15 +1,16 @@
-import type { Metadata } from "next";
-import "@fontsource/barlow/400.css";
-import "@fontsource/barlow/500.css";
-import "@fontsource/barlow/600.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/700.css";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/anek-kannada/wdth.css";
+import "@fontsource-variable/anek-devanagari/wdth.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Shop log", template: "%s | Shop log" },
   description: "Log what your shop buys and sells, and keep track of every product.",
 };
+
+// Lets the bar at the bottom reach past the home indicator on phones.
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#0f3a42" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

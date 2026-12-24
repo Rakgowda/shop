@@ -1,13 +1,28 @@
 import Link from "next/link";
 import { countBags, unpackBags } from "@/lib/bags";
-import { displayDate, money, quantity } from "@/lib/format";
+import { addDays, displayDate, money, quantity } from "@/lib/format";
 import { KIND_LABEL, type Bill, type Kind } from "@/lib/types";
 
 const SIGN: Record<Kind, string> = { sell: "+", buy: "−", return: "−", damage: "" };
 
-export function BillList({ bills, currency }: { bills: Bill[]; currency: string }) {
+/** Entries under a heading for each day, newest first as they arrive. */
+export function BillList({ bills, currency, today }: { bills: Bill[]; currency: string; today: string }) {
+  const yesterday = addDays(today, -1);
   return (
-    <ul className="entries">
+    <div className="entries">
+      {[...Map.groupBy(bills, (bill) => bill.date)].map(([date, entries]) => (
+        <section key={date}>
+          <h3><time dateTime={date}>{date === today ? "Today" : date === yesterday ? "Yesterday" : displayDate(date)}</time></h3>
+          <Entries bills={entries} currency={currency} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Entries({ bills, currency }: { bills: Bill[]; currency: string }) {
+  return (
+    <ul>
       {bills.map((bill) => {
         const items = bill.lines.slice(0, 3).map((line) =>
           `${quantity(line.qty)} ${line.unit} ${line.product}${line.bags && ` (${countBags(unpackBags(line.bags).length)})`}`,
@@ -22,7 +37,6 @@ export function BillList({ bills, currency }: { bills: Bill[]; currency: string 
               <Link href={`/bills/${bill.id}`}>{items.join(", ")}</Link>
               {details && <small>{details}</small>}
             </div>
-            <time dateTime={bill.date}>{displayDate(bill.date)}</time>
             <strong>
               {bill.kind !== "damage" && `${SIGN[bill.kind]}${money(bill.total, currency)}`}
               {due > 0 && <small>{money(due, currency)} {bill.kind === "return" ? "off balance" : "on credit"}</small>}

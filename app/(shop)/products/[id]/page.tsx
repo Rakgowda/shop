@@ -81,7 +81,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               <Link href={`/log?product=${product.id}`}>See all</Link>
             </div>
             {bills.length
-              ? <BillList bills={bills} currency={user.currency} />
+              ? <BillList bills={bills} currency={user.currency} today={today(user.timezone)} />
               : <p>Nothing logged for this product yet.</p>}
           </section>
           {owner && !product.archived && (

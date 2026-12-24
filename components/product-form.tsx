@@ -66,68 +66,73 @@ export function ProductForm({ product }: { product?: Product }) {
         <label>
           Unit
           <input name="unit" maxLength={20} required defaultValue={product?.unit ?? "pcs"} />
-          <small>pcs, kg, box, litre</small>
+          <small>How you count it: pcs, kg, box</small>
         </label>
-        <label>
-          Low stock level
-          <input name="low_stock" inputMode="decimal"
-            defaultValue={product ? qtyInput(product.low_stock) : ""} />
-          <small>Warns you at or below this</small>
-        </label>
-        <label>
-          Category (optional)
-          <input name="category" maxLength={60} defaultValue={product?.category} />
-        </label>
-        <label>
-          Product code (optional)
-          <input name="sku" maxLength={60} defaultValue={product?.sku} />
-        </label>
-        <label>
-          Tax or GST % (optional)
-          <input name="tax_rate" inputMode="decimal"
-            defaultValue={product?.tax_rate ? String(product.tax_rate / 100) : ""} />
-          <small>When you log a sale, choose if your prices include it</small>
-        </label>
-        <label>
-          Empty bag weight (optional)
-          <input name="bag_tare" inputMode="decimal"
-            defaultValue={product?.bag_tare ? qtyInput(product.bag_tare) : ""} />
-          <small>Such as 0.5. Taken off each bag you weigh</small>
-        </label>
-        <label className="wide">
-          HSN or SAC code (optional)
-          <input name="hsn" inputMode="numeric" maxLength={12} defaultValue={product?.hsn} />
-          <small>4, 6 or 8 digits, printed on GST bills</small>
-        </label>
-        <div className="code-row wide">
-          <label>
-            Barcode (optional)
-            <input name="barcode" maxLength={60} value={barcode}
-              onChange={(event) => setBarcode(event.target.value)} />
-          </label>
-          <ScanButton onScan={setBarcode} />
-        </div>
-        <label className="wide">
-          Photo (optional)
-          <input name="photo" type="file" accept="image/*" />
-        </label>
-        {product && product.photo > 0 && (
-          <label className="check wide">
-            <input name="remove_photo" type="checkbox" key={product.photo} /> Remove the current photo
-          </label>
-        )}
         {!product && (
-          <label className="wide">
-            Stock you have now (optional)
+          <label>
+            Stock now (optional)
             <input name="opening" inputMode="decimal" />
             <small>Logged as a purchase today at the buy price</small>
           </label>
         )}
-        <label className="wide">
-          Notes (optional)
-          <textarea name="notes" rows={3} maxLength={2000} defaultValue={product?.notes} />
-        </label>
       </div>
+      <details open={Boolean(product)}>
+        <summary>{product ? "Other details" : "More details (optional)"}</summary>
+        <div className="fields">
+          <label>
+            Low stock level
+            <input name="low_stock" inputMode="decimal"
+              defaultValue={product ? qtyInput(product.low_stock) : ""} />
+            <small>Warns you at or below this</small>
+          </label>
+          <label>
+            Category
+            <input name="category" maxLength={60} defaultValue={product?.category} />
+          </label>
+          <label>
+            Product code
+            <input name="sku" maxLength={60} defaultValue={product?.sku} />
+          </label>
+          <label>
+            Tax or GST %
+            <input name="tax_rate" inputMode="decimal"
+              defaultValue={product?.tax_rate ? String(product.tax_rate / 100) : ""} />
+            <small>When you log a sale, choose if your prices include it</small>
+          </label>
+          <label>
+            Empty bag weight
+            <input name="bag_tare" inputMode="decimal"
+              defaultValue={product?.bag_tare ? qtyInput(product.bag_tare) : ""} />
+            <small>Such as 0.5. Taken off each bag you weigh</small>
+          </label>
+          <label className="wide">
+            HSN or SAC code
+            <input name="hsn" inputMode="numeric" maxLength={12} defaultValue={product?.hsn} />
+            <small>4, 6 or 8 digits, printed on GST bills</small>
+          </label>
+          <div className="code-row wide">
+            <label>
+              Barcode
+              <input name="barcode" maxLength={60} value={barcode}
+                onChange={(event) => setBarcode(event.target.value)} />
+            </label>
+            <ScanButton onScan={setBarcode} />
+          </div>
+          <label className="wide">
+            Photo
+            <input name="photo" type="file" accept="image/*" />
+          </label>
+          {product && product.photo > 0 && (
+            <label className="check wide">
+              <input name="remove_photo" type="checkbox" key={product.photo} /> Remove the current photo
+            </label>
+          )}
+          <label className="wide">
+            Notes
+            <textarea name="notes" rows={3} maxLength={2000} defaultValue={product?.notes} />
+          </label>
+        </div>
+      </details>
       <Feedback result={result} />
       <button className="primary" disabled={pending}>{product ? "Save changes" : "Add product"}</button>
     </form>

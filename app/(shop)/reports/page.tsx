@@ -49,13 +49,15 @@ export default async function Reports({ searchParams }: Props) {
 
   return (
     <>
-      <h1>Reports</h1>
-      <p className="actions">
+      <div className="heading">
+        <h1>Reports</h1>
+        {isGst(user.currency) && <Link href="/reports/gst">Monthly GST summary</Link>}
+      </div>
+      <p className="chips">
         {presets.map(([name, start, end, by]) => (
           <Link key={name} href={`/reports?from=${start}&to=${end}&group=${by}`}
             aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
         ))}
-        {isGst(user.currency) && <Link href="/reports/gst">Monthly GST summary</Link>}
       </p>
       <Form key={`${from}${to}${group}`} action="/reports" className="filters">
         <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>

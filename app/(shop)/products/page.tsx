@@ -22,7 +22,7 @@ export default async function Products({ searchParams }: Props) {
         <h1>{showRemoved ? "Removed products" : "Products"}</h1>
         {owner && !showRemoved && <Link href="/products/new" className="button primary">Add product</Link>}
       </div>
-      <Form action="/products" className="filters">
+      <Form action="/products" className="filters search">
         {showRemoved && <input type="hidden" name="removed" value="1" />}
         <label>
           Search by name, code or category
@@ -36,9 +36,11 @@ export default async function Products({ searchParams }: Props) {
             <li key={p.id}>
               <Link href={`/products/${p.id}`}>
                 {p.photo > 0 && <img src={`/photos/${p.id}?v=${p.photo}`} alt="" loading="lazy" />}
-                <span className="product-name">{p.name}</span>
-                <span className="product-meta">{[p.category, p.sku].filter(Boolean).join(", ")}</span>
-                <Stock product={p} />
+                <span className="product-about">
+                  <span className="product-name">{p.name}</span>
+                  <span className="product-meta">{[p.category, p.sku].filter(Boolean).join(", ")}</span>
+                  <Stock product={p} />
+                </span>
                 <span className="tag"><strong>{money(p.sell_price, user.currency)}</strong> / {p.unit}</span>
               </Link>
             </li>
