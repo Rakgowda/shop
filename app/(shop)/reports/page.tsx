@@ -128,6 +128,7 @@ export default async function Reports({ searchParams }: Props) {
               </table>
             </div>
           ) : <p>No sales in this period.</p>}
+          <p><Link href={`/items?from=${from}&to=${to}`}>See every item bought and sold</Link></p>
         </section>
         <section>
           <h2>In stock but not selling</h2>

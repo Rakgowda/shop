@@ -16,6 +16,8 @@ const SUMS = `
   SUM(CASE b.kind WHEN 'sell' THEN l.tax WHEN 'return' THEN -l.tax ELSE 0 END) AS tax_charged`;
 
 const LINES = "FROM lines l JOIN bills b ON b.id = l.bill_id WHERE b.shop_id = :shop";
+/** Sums to select, up to and including the WHERE that limits them to `:shop`. */
+export const SUMMED_LINES = `${SUMS} ${LINES}`;
 const ALL_TIME = `SELECT l.product_id, ${SUMS} ${LINES} GROUP BY l.product_id`;
 
 const PRODUCTS = `
