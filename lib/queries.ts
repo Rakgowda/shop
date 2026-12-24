@@ -56,7 +56,8 @@ export type BillFilter = {
 
 export async function listBills(shop: number, filter: BillFilter, limit: number, offset = 0) {
   const bills = await all<Omit<Bill, "lines">>(
-    `SELECT b.id, b.kind, b.number, b.date, b.note, b.tax_added, b.total, b.paid, b.party_id,
+    `SELECT b.id, b.kind, b.number, b.date, b.note, b.tax_added, b.discount, b.method,
+       b.state_code, b.party_tax_number, b.total, b.paid, b.party_id,
        COALESCE(p.name, '') AS party, COALESCE(p.phone, '') AS party_phone,
        COALESCE(u.name, '') AS created_by
      FROM bills b LEFT JOIN parties p ON p.id = b.party_id LEFT JOIN users u ON u.id = b.created_by
@@ -90,7 +91,7 @@ export async function listBills(shop: number, filter: BillFilter, limit: number,
 }
 
 const PARTIES = `
-  SELECT p.id, p.kind, p.name, p.phone,
+  SELECT p.id, p.kind, p.name, p.phone, p.tax_number,
     COALESCE((SELECT SUM(CASE kind WHEN 'return' THEN paid - total ELSE total - paid END)
       FROM bills WHERE party_id = p.id), 0)
     - COALESCE((SELECT SUM(amount) FROM payments WHERE party_id = p.id), 0) AS balance
@@ -104,19 +105,19 @@ export async function getParty(shop: number, id: number, tx?: Transaction) {
   return (await all<Party>(`${PARTIES} AND p.id = :id`, { shop, id }, tx))[0] as Party | undefined;
 }
 
-export type Payment = { id: number; amount: number; date: string; note: string };
+export type Payment = { id: number; amount: number; date: string; note: string; method: string };
 
 export const listPayments = (party: number) =>
   all<Payment>(
-    "SELECT id, amount, date, note FROM payments WHERE party_id = ? ORDER BY date DESC, id DESC",
+    "SELECT id, amount, date, note, method FROM payments WHERE party_id = ? ORDER BY date DESC, id DESC",
     [party],
   );
 
-export type Expense = { id: number; category: string; amount: number; date: string; note: string };
+export type Expense = { id: number; category: string; amount: number; date: string; note: string; method: string };
 
 export const listExpenses = (shop: number, from: string, to: string) =>
   all<Expense>(
-    `SELECT id, category, amount, date, note FROM expenses
+    `SELECT id, category, amount, date, note, method FROM expenses
      WHERE shop_id = ? AND date BETWEEN ? AND ? ORDER BY date DESC, id DESC`,
     [shop, from, to],
   );

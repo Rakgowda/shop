@@ -13,6 +13,13 @@ export const KIND_LABEL: Record<Kind, string> = {
   damage: "Damaged",
 };
 
+export const METHODS = ["cash", "online", "card"] as const;
+export type Method = (typeof METHODS)[number];
+export const isMethod = (value: unknown): value is Method => METHODS.includes(value as Method);
+export const methodName = (method: string, currency: string) =>
+  ({ cash: "Cash", online: currency === "INR" ? "UPI or bank" : "Bank transfer", card: "Card" })[method] ??
+  "Not recorded";
+
 export type User = {
   /** The person signed in. */
   account_id: number;
@@ -27,6 +34,7 @@ export type User = {
   address: string;
   phone: string;
   tax_number: string;
+  upi_id: string;
 };
 
 export type Product = {
@@ -34,6 +42,7 @@ export type Product = {
   name: string;
   sku: string;
   barcode: string;
+  hsn: string;
   category: string;
   unit: string;
   buy_price: number;
@@ -66,9 +75,11 @@ export type Line = {
   unit: string;
   qty: number;
   price: number;
+  discount: number;
   total: number;
   tax: number;
   tax_rate: number;
+  hsn: string;
   expiry: string | null;
 };
 
@@ -80,6 +91,11 @@ export type Bill = {
   note: string;
   /** 1 when line prices don't include tax. `total` always does. */
   tax_added: number;
+  /** Money off the whole bill, already taken out of `total`. */
+  discount: number;
+  method: string;
+  state_code: string;
+  party_tax_number: string;
   total: number;
   paid: number;
   party_id: number | null;
@@ -94,9 +110,24 @@ export type Party = {
   kind: "customer" | "supplier";
   name: string;
   phone: string;
+  tax_number: string;
   /** Positive when they owe the shop (customer) or the shop owes them (supplier). */
   balance: number;
 };
+
+/** The shop details a browser needs for tax and payment codes. */
+export const payee = ({ upi_id, shop_name, currency, tax_number }: User) => ({
+  upi_id, shop_name, currency, tax_number,
+});
+
+export type Person = Pick<Party, "kind" | "name" | "tax_number">;
+
+/** Names to suggest while typing. Staff only deal with customers. */
+export function forPeople(parties: Party[], user: User): Person[] {
+  return parties
+    .filter((party) => user.role === "owner" || party.kind === "customer")
+    .map(({ kind, name, tax_number }) => ({ kind, name, tax_number }));
+}
 
 export function forForm(products: Product[], user: User): FormProduct[] {
   return products.map((p) => ({

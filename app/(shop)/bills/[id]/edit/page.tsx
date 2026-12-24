@@ -4,7 +4,7 @@ import { LogForm } from "@/components/log-form";
 import { requireOwner } from "@/lib/auth";
 import { today } from "@/lib/format";
 import { getProduct, listBills, listParties, listProducts } from "@/lib/queries";
-import { forForm, KIND_LABEL } from "@/lib/types";
+import { forForm, forPeople, KIND_LABEL, payee } from "@/lib/types";
 
 export const metadata = { title: "Edit entry" };
 
@@ -27,7 +27,7 @@ export default async function EditBill({ params }: { params: Promise<{ id: strin
     <div className="narrow">
       <h1>Edit {KIND_LABEL[bill.kind].toLowerCase()} no. {bill.number}</h1>
       <LogForm products={forForm([...products, ...removed.filter((p) => p !== undefined)], user)}
-        people={parties.map(({ kind, name }) => ({ kind, name }))} currency={user.currency}
+        people={forPeople(parties, user)} shop={payee(user)}
         today={today(user.timezone)} kinds={[bill.kind]} bill={bill} />
       <p className="after-list"><Link href={`/bills/${bill.id}`}>Cancel</Link></p>
     </div>

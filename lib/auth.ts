@@ -55,7 +55,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const [user] = await all<User>(
     `SELECT u.id AS account_id, o.id AS shop_id,
        CASE WHEN u.owner_id IS NULL THEN 'owner' ELSE 'staff' END AS role,
-       u.name, u.email, o.shop_name, o.currency, o.timezone, o.address, o.phone, o.tax_number
+       u.name, u.email, o.shop_name, o.currency, o.timezone, o.address, o.phone, o.tax_number, o.upi_id
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      JOIN users o ON o.id = COALESCE(u.owner_id, u.id)

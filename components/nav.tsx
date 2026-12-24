@@ -12,6 +12,7 @@ const OWNER_LINKS = [
   ...STAFF_LINKS,
   ["/credit", "Credit"],
   ["/expenses", "Expenses"],
+  ["/closing", "Cash"],
   ["/reports", "Reports"],
   ["/settings", "Settings"],
 ];

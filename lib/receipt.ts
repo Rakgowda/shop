@@ -1,33 +1,57 @@
+import { lineNet } from "./amounts";
 import { displayDate, money, percent, quantity, taxName } from "./format";
-import { KIND_LABEL, type Bill, type Line, type User } from "./types";
+import { isGst, splitTax } from "./india";
+import { KIND_LABEL, type Bill, type User } from "./types";
 
-/** Tax inside the bill, grouped by rate. */
-export function taxByRate(bill: Bill): [rate: number, tax: number][] {
-  const rates = new Map<number, number>();
-  for (const line of bill.lines)
-    if (line.tax) rates.set(line.tax_rate, (rates.get(line.tax_rate) ?? 0) + line.tax);
-  return [...rates].sort((a, b) => a[0] - b[0]);
+export function billTitle(bill: Bill, user: User): string {
+  if (isGst(user.currency) && user.tax_number) {
+    if (bill.kind === "sell") return bill.lines.some((line) => line.tax) ? "Tax invoice" : "Bill of supply";
+    if (bill.kind === "return") return "Credit note";
+  }
+  return KIND_LABEL[bill.kind];
 }
 
-/** What a line shows: without tax when tax is listed separately underneath. */
-export const lineAmount = (bill: Bill, line: Line) =>
-  bill.tax_added ? line.total - line.tax : line.total;
+/** Tax lines for the bill: one for each rate, or CGST and SGST separately in India. */
+export function taxRows(bill: Bill, currency: string): { label: string; tax: number }[] {
+  const rates = new Map<number, { taxable: number; tax: number }>();
+  for (const line of bill.lines) {
+    if (!line.tax) continue;
+    const sum = rates.get(line.tax_rate) ?? { taxable: 0, tax: 0 };
+    sum.taxable += line.total - line.tax;
+    sum.tax += line.tax;
+    rates.set(line.tax_rate, sum);
+  }
+  const start = bill.tax_added ? "" : "Includes ";
+  return [...rates]
+    .sort((a, b) => a[0] - b[0])
+    .flatMap(([rate, { taxable, tax }]) => {
+      if (!isGst(currency)) return [{ label: `${start}${percent(rate)} ${taxName(currency)}`, tax }];
+      const { cgst, sgst, igst } = splitTax(tax, Boolean(bill.state_code));
+      const on = `on ${money(taxable, currency)}`;
+      return igst
+        ? [{ label: `${start}IGST ${percent(rate)} ${on}`, tax: igst }]
+        : [
+            { label: `${start}CGST ${percent(rate / 2)} ${on}`, tax: cgst },
+            { label: `${start}SGST ${percent(rate / 2)} ${on}`, tax: sgst },
+          ];
+    });
+}
 
 export function whatsAppLink(bill: Bill, user: User): string {
   const cash = (value: number) => money(value, user.currency);
   const due = bill.total - bill.paid;
-  const taxes = taxByRate(bill).map(
-    ([rate, tax]) =>
-      `${bill.tax_added ? "" : "Includes "}${percent(rate)} ${taxName(user.currency)}: ${cash(tax)}`,
-  );
+  const taxes = taxRows(bill, user.currency).map(({ label, tax }) => `${label}: ${cash(tax)}`);
   const text = [
     `*${user.shop_name}*`,
-    `${KIND_LABEL[bill.kind]} no. ${bill.number}, ${displayDate(bill.date)}`,
+    ...(user.tax_number ? [`${isGst(user.currency) ? "GSTIN" : "Tax number"}: ${user.tax_number}`] : []),
+    `${billTitle(bill, user)} no. ${bill.number}, ${displayDate(bill.date)}`,
     "",
     ...bill.lines.map(
-      (line) => `${line.product}: ${quantity(line.qty)} ${line.unit} x ${cash(line.price)} = ${cash(lineAmount(bill, line))}`,
+      (line) =>
+        `${line.product}: ${quantity(line.qty)} ${line.unit} x ${cash(line.price)}${line.discount ? ` less ${cash(line.discount)}` : ""} = ${cash(lineNet(line))}`,
     ),
     "",
+    ...(bill.discount ? [`Discount: −${cash(bill.discount)}`] : []),
     ...(bill.tax_added ? taxes : []),
     `*Total: ${cash(bill.total)}*`,
     ...(bill.tax_added ? [] : taxes),

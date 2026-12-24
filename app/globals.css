@@ -164,6 +164,13 @@ details form { margin: 1rem 0; }
 .halves > div section + section { margin-top: 2.5rem; }
 .lined li { align-items: center; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 
+.upi { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 1rem 0; }
+.upi svg { width: 11rem; background: #fff; border-radius: 6px; }
+.upi path { fill: #000; }
+.upi figcaption { flex: 1 1 8rem; font-weight: 600; overflow-wrap: anywhere; }
+.upi small { display: block; }
+.extra .fields { margin: 0.5rem 0; }
+
 /* Items on a bill */
 .item { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .item > * { min-width: 0; }
@@ -179,6 +186,7 @@ dialog video { display: block; width: 100%; max-height: 55vh; margin-bottom: 1re
 
 /* Tables and chart */
 .table-wrap { overflow-x: auto; }
+.sum th, .sum td { border-top: 2px solid var(--ink); font-weight: 600; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.5rem 1rem 0.5rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
 thead th { border: 0; color: var(--muted); }

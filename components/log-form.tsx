@@ -3,18 +3,21 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { logBill, updateBill } from "@/lib/actions/bills";
-import { lineAmounts, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
-import type { Bill, FormProduct, Kind } from "@/lib/types";
+import { billAmounts, lineNet, parseDiscount } from "@/lib/amounts";
+import { lineTotal, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
+import { isGst, STATES, stateName, stateOf } from "@/lib/india";
+import { METHODS, methodName, type Bill, type FormProduct, type Kind, type Person } from "@/lib/types";
 import { Feedback } from "./feedback";
+import { UpiCode, type Payee } from "./qr";
 import { ScanButton } from "./scan";
 import { useSubmit } from "./use-submit";
 
-type Row = { key: number; product: string; qty: string; price: string; expiry: string };
+type Row = { key: number; product: string; qty: string; price: string; discount: string; expiry: string };
 type Payment = "full" | "later" | "part";
 type Props = {
   products: FormProduct[];
-  people: { kind: string; name: string }[];
-  currency: string;
+  people: Person[];
+  shop: Payee;
   today: string;
   kinds: Kind[];
   /** Product already chosen on the first item. */
@@ -30,7 +33,10 @@ const TEXT = {
   damage: { tab: "Damaged", total: "", person: "", full: "", later: "", submit: "Log damaged stock" },
 } satisfies Record<Kind, object>;
 
-export function LogForm({ products, people, currency, today, kinds, preset, bill }: Props) {
+export function LogForm({ products, people, shop, today, kinds, preset, bill }: Props) {
+  const { currency } = shop;
+  const gst = isGst(currency);
+  const homeState = stateOf(shop.tax_number);
   const nextKey = useRef(1);
   const priceFor = (id: string, kind: Kind) => {
     const product = products.find((p) => String(p.id) === id);
@@ -38,7 +44,7 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
     return moneyInput((kind === "buy" ? product.buy_price : product.sell_price) ?? 0);
   };
   const newRow = (kind: Kind, product = "", qty = ""): Row => ({
-    key: nextKey.current++, product, qty, price: priceFor(product, kind), expiry: "",
+    key: nextKey.current++, product, qty, price: priceFor(product, kind), discount: "", expiry: "",
   });
   const firstRow = (kind: Kind): Row => ({ ...newRow(kind, preset ? String(preset) : ""), key: 0 });
 
@@ -50,6 +56,7 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
           product: String(line.product_id),
           qty: qtyInput(line.qty),
           price: moneyInput(line.price),
+          discount: line.discount ? moneyInput(line.discount) : "",
           expiry: line.expiry ?? "",
         }))
       : [firstRow(kinds[0])],
@@ -57,6 +64,16 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
   const [payment, setPayment] = useState<Payment>(
     !bill || bill.paid === bill.total ? "full" : bill.paid === 0 ? "later" : "part",
   );
+  const [paidNow, setPaidNow] = useState(
+    bill && bill.paid > 0 && bill.paid < bill.total ? moneyInput(bill.paid) : "",
+  );
+  const unrecorded = Boolean(bill && bill.paid > 0 && !bill.method);
+  const [method, setMethod] = useState(unrecorded ? "" : bill?.method || "cash");
+  const [billDiscount, setBillDiscount] = useState(bill?.discount ? moneyInput(bill.discount) : "");
+  const [gstin, setGstin] = useState(bill?.party_tax_number ?? "");
+  const [state, setState] = useState(bill?.state_code ?? "");
+  // True while the GSTIN came from a saved customer, so it goes when the name changes.
+  const [gstinFilled, setGstinFilled] = useState(false);
   const [taxAdded, setTaxAdded] = useState(Boolean(bill?.tax_added));
   const [party, setParty] = useState(bill?.party ?? "");
   const [note, setNote] = useState(bill?.note ?? "");
@@ -66,7 +83,9 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
     if (bill) return;
     setRows([firstRow(kind)]);
     setPayment("full");
-    setParty("");
+    setPaidNow("");
+    setBillDiscount("");
+    choosePerson("");
     setNote("");
   });
 
@@ -78,13 +97,43 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
   const rateFor = (id: string) =>
     (bill?.lines.findLast((line) => String(line.product_id) === id) ??
       products.find((p) => String(p.id) === id))?.tax_rate ?? 0;
-  const totals = rows
-    .map((row) =>
-      lineAmounts(parseQty(row.qty) ?? 0, parseMoney(row.price) ?? 0, rateFor(row.product), taxAdded),
-    )
-    .reduce((sum, line) => ({ total: sum.total + line.total, tax: sum.tax + line.tax }), { total: 0, tax: 0 });
+  const lines = rows.map((row) => {
+    const qty = parseQty(row.qty) ?? 0;
+    const price = parseMoney(row.price) ?? 0;
+    const discount = parseDiscount(row.discount, lineTotal(qty, price)) ?? 0;
+    return { qty, price, discount, rate: rateFor(row.product) };
+  });
+  const beforeDiscount = lines.reduce((sum, line) => sum + lineNet(line), 0);
+  const offBill = parseDiscount(billDiscount, beforeDiscount) ?? 0;
+  const totals = billAmounts(lines, offBill, { added: taxAdded, halves: gst && !state });
+  const saved = offBill + lines.reduce((sum, line) => sum + line.discount, 0);
+  const amountNow = payment === "full" ? totals.total : payment === "part" ? (parseMoney(paidNow) ?? 0) : 0;
   const change = (key: number, values: Partial<Row>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...values } : row)));
+
+  /** Fills in the state too, when the GSTIN shows it's a different one from the shop's. */
+  function chooseGstin(value: string) {
+    const typed = value.toUpperCase().replace(/\s/g, "");
+    setGstin(typed);
+    const code = stateOf(typed);
+    if (typed.length === 15 && homeState && code) setState(code === homeState ? "" : code);
+  }
+
+  function choosePerson(name: string, forKind = kind) {
+    setParty(name);
+    const wanted = name.trim().toLowerCase();
+    const known = people.find(
+      (person) => person.kind === (forKind === "buy" ? "supplier" : "customer") && person.name.toLowerCase() === wanted,
+    );
+    if (known?.tax_number) {
+      chooseGstin(known.tax_number);
+      setGstinFilled(true);
+    } else if (gstinFilled || !name) {
+      setGstin("");
+      setState("");
+      setGstinFilled(false);
+    }
+  }
 
   function addCode(value: string) {
     const wanted = value.trim().toLowerCase();
@@ -115,6 +164,8 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
               <input type="radio" name="kind" value={option} checked={kind === option}
                 onChange={() => {
                   setKind(option);
+                  // Customers and suppliers are different people.
+                  if ((option === "buy") !== (kind === "buy")) choosePerson("", option);
                   setRows(rows.map((row) => ({ ...row, price: priceFor(row.product, option) })));
                 }} />
               <span>{TEXT[option].tab}</span>
@@ -127,6 +178,7 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
         <output className="readout">
           <span>{words.total}</span>
           <strong>{money(totals.total, currency)}</strong>
+          {saved > 0 && <span className="tax">After {money(saved, currency)} discount</span>}
           {totals.tax > 0 && <span className="tax">Includes {money(totals.tax, currency)} {tax}</span>}
         </output>
       )}
@@ -189,6 +241,14 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
                   onChange={(event) => change(row.key, { price: event.target.value })} />
               </label>
             )}
+            {priced && (
+              <label>
+                Discount (optional)
+                <input name="discount" autoComplete="off" value={row.discount}
+                  onChange={(event) => change(row.key, { discount: event.target.value })} />
+                <small>Amount off, or 10%</small>
+              </label>
+            )}
             {kind === "buy" && (
               <label>
                 Expiry date (optional)
@@ -221,14 +281,23 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
             {payment === "part" && (
               <label>
                 Amount now
-                <input name="paid" inputMode="decimal" autoComplete="off" required
-                  defaultValue={bill && bill.paid > 0 && bill.paid < bill.total ? moneyInput(bill.paid) : ""} />
+                <input name="paid" inputMode="decimal" autoComplete="off" required value={paidNow}
+                  onChange={(event) => setPaidNow(event.target.value)} />
+              </label>
+            )}
+            {payment !== "later" && (
+              <label>
+                {kind === "return" ? "Refunded by" : "Paid by"}
+                <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
+                  {unrecorded && <option value="">Not recorded</option>}
+                  {METHODS.map((option) => <option key={option} value={option}>{methodName(option, currency)}</option>)}
+                </select>
               </label>
             )}
             <label>
               {words.person}{payment === "full" && " (optional)"}
               <input name="party" maxLength={120} list="people" autoComplete="off" value={party}
-                required={payment !== "full"} onChange={(event) => setParty(event.target.value)} />
+                required={payment !== "full"} onChange={(event) => choosePerson(event.target.value)} />
               <datalist id="people">
                 {people
                   .filter((person) => person.kind === (kind === "buy" ? "supplier" : "customer"))
@@ -246,6 +315,41 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
           <input name="note" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
       </div>
+      {priced && (
+        <details className="extra" open={bill ? Boolean(bill.discount || bill.party_tax_number || bill.state_code) : undefined}>
+          <summary>{gst ? `Bill discount, ${words.person.toLowerCase()} GSTIN and state` : "Discount on the whole bill"}</summary>
+          <div className="fields">
+            <label className="wide">
+              Discount on the whole bill (optional)
+              <input name="bill_discount" autoComplete="off" value={billDiscount}
+                onChange={(event) => setBillDiscount(event.target.value)} />
+              <small>Amount off, or 10%{taxAdded && showTax && `. Comes off before ${tax} is added.`}</small>
+            </label>
+            {gst && (
+              <>
+                <label className="wide">
+                  {words.person} GSTIN (optional)
+                  <input name="tax_number" maxLength={20} autoComplete="off" value={gstin}
+                    onChange={(event) => { chooseGstin(event.target.value); setGstinFilled(false); }} />
+                </label>
+                <label className="wide">
+                  {words.person}&apos;s state
+                  <select name="state_code" value={state} onChange={(event) => setState(event.target.value)}>
+                    <option value="">Same as my shop{homeState && ` (${stateName(homeState)})`}</option>
+                    {STATES.filter(([code]) => code !== homeState).map(([code, name]) => (
+                      <option key={code} value={code}>{name}</option>
+                    ))}
+                  </select>
+                  <small>{state ? "Another state: the bill shows IGST" : "Same state: the bill shows CGST and SGST"}</small>
+                </label>
+              </>
+            )}
+          </div>
+        </details>
+      )}
+      {kind === "sell" && method === "online" && shop.upi_id && amountNow > 0 && (
+        <UpiCode payee={shop} amount={amountNow} />
+      )}
       <Feedback result={result} />
       {result.billId && kind !== "damage" && <Link href={`/bills/${result.billId}`}>Print or share the bill</Link>}
       <button className="primary" disabled={pending}>{bill ? "Save changes" : words.submit}</button>

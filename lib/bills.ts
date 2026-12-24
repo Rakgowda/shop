@@ -1,10 +1,12 @@
 import "server-only";
 import type { Transaction } from "@libsql/client";
+import { billAmounts } from "./amounts";
 import { all, Problem } from "./db";
-import { lineAmounts, quantity } from "./format";
-import type { Kind, User } from "./types";
+import { quantity } from "./format";
+import { isGst } from "./india";
+import type { Kind, Method, User } from "./types";
 
-export type LineInput = { productId: number; qty: number; price: number; expiry: string | null };
+export type LineInput = { productId: number; qty: number; price: number; discount: number; expiry: string | null };
 
 export type BillInput = {
   kind: Kind;
@@ -15,17 +17,22 @@ export type BillInput = {
   paid: number | "full";
   /** Prices were typed without tax, so it goes on top. */
   taxAdded: boolean;
+  discount: number;
+  method: Method | "";
+  stateCode: string;
+  partyTaxNumber: string;
   lines: LineInput[];
 };
 
 const idList = (ids: Iterable<number>) => JSON.stringify([...ids]);
 
-async function partyId(tx: Transaction, shop: number, kind: Kind, name: string) {
+async function partyId(tx: Transaction, shop: number, kind: Kind, name: string, taxNumber: string) {
   if (!name || kind === "damage") return null;
   const [row] = await all<{ id: number }>(
-    `INSERT INTO parties (shop_id, kind, name) VALUES (?, ?, ?)
-     ON CONFLICT (shop_id, kind, name) DO UPDATE SET name = parties.name RETURNING id`,
-    [shop, kind === "buy" ? "supplier" : "customer", name],
+    `INSERT INTO parties (shop_id, kind, name, tax_number) VALUES (?, ?, ?, ?)
+     ON CONFLICT (shop_id, kind, name) DO UPDATE
+       SET tax_number = COALESCE(NULLIF(excluded.tax_number, ''), parties.tax_number) RETURNING id`,
+    [shop, kind === "buy" ? "supplier" : "customer", name, taxNumber],
     tx,
   );
   return row.id;
@@ -35,40 +42,47 @@ async function partyId(tx: Transaction, shop: number, kind: Kind, name: string) 
 export async function saveBill(tx: Transaction, user: User, input: BillInput, id?: number) {
   const shop = user.shop_id;
   const productIds = new Set(input.lines.map((line) => line.productId));
-  const rates = new Map(
+  type Tax = { id: number; tax_rate: number; hsn: string };
+  const taxes = new Map(
     (
-      await all<{ id: number; tax_rate: number }>(
-        "SELECT id, tax_rate FROM products WHERE shop_id = ? AND id IN (SELECT value FROM json_each(?))",
+      await all<Tax>(
+        "SELECT id, tax_rate, hsn FROM products WHERE shop_id = ? AND id IN (SELECT value FROM json_each(?))",
         [shop, idList(productIds)],
         tx,
       )
-    ).map((row) => [row.id, row.tax_rate]),
+    ).map((row) => [row.id, row]),
   );
-  if (rates.size !== productIds.size) throw new Problem("Choose a product for every item.");
+  if (taxes.size !== productIds.size) throw new Problem("Choose a product for every item.");
 
   const affected = new Set(productIds);
   if (id !== undefined) {
-    const before = await all<{ product_id: number; tax_rate: number }>(
-      "SELECT product_id, tax_rate FROM lines WHERE bill_id = ?",
+    const before = await all<Tax>(
+      "SELECT product_id AS id, tax_rate, hsn FROM lines WHERE bill_id = ? ORDER BY id",
       [id],
       tx,
     );
     for (const line of before) {
-      affected.add(line.product_id);
-      // An edited bill keeps the tax rate it was made with.
-      if (rates.has(line.product_id)) rates.set(line.product_id, line.tax_rate);
+      affected.add(line.id);
+      // An edited bill keeps the tax rate it was made with, and its HSN code if it had one.
+      const now = taxes.get(line.id);
+      if (now) taxes.set(line.id, { ...line, hsn: line.hsn || now.hsn });
     }
   }
 
-  const lines = input.lines.map((line) => {
-    const price = input.kind === "damage" ? 0 : line.price;
-    const rate = rates.get(line.productId)!;
-    return { ...line, price, rate, ...lineAmounts(line.qty, price, rate, input.taxAdded) };
+  const priced = input.lines.map((line) => ({
+    ...line,
+    rate: taxes.get(line.productId)!.tax_rate,
+    hsn: taxes.get(line.productId)!.hsn,
+  }));
+  const amounts = billAmounts(priced, input.discount, {
+    added: input.taxAdded,
+    halves: isGst(user.currency) && !input.stateCode,
   });
-  const total = lines.reduce((sum, line) => sum + line.total, 0);
+  const { total } = amounts;
+  const lines = priced.map((line, index) => ({ ...line, ...amounts.lines[index] }));
   const paid = input.paid === "full" ? total : input.paid;
   if (paid > total) throw new Problem("The amount paid is more than the total.");
-  const party = await partyId(tx, shop, input.kind, input.party);
+  const party = await partyId(tx, shop, input.kind, input.party, input.partyTaxNumber);
   if (paid < total && party === null)
     throw new Problem(
       input.kind === "buy"
@@ -76,19 +90,28 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
         : "Enter the customer's name so the balance goes to the right person.",
     );
 
+  const extra = {
+    added: input.taxAdded ? 1 : 0,
+    discount: input.discount,
+    // Nothing changed hands yet when it's all on credit.
+    method: paid > 0 ? input.method : "",
+    state: input.stateCode,
+    taxNumber: input.partyTaxNumber,
+  };
   if (id === undefined) {
     const [row] = await all<{ id: number }>(
-      `INSERT INTO bills (shop_id, kind, number, party_id, date, note, tax_added, total, paid, created_by)
+      `INSERT INTO bills (shop_id, kind, number, party_id, date, note, tax_added, discount,
+         method, state_code, party_tax_number, total, paid, created_by)
        VALUES (:shop, :kind,
          (SELECT COALESCE(MAX(number), 0) + 1 FROM bills WHERE shop_id = :shop AND kind = :kind),
-         :party, :date, :note, :added, :total, :paid, :by) RETURNING id`,
+         :party, :date, :note, :added, :discount, :method, :state, :taxNumber, :total, :paid, :by) RETURNING id`,
       {
         shop,
         kind: input.kind,
         party,
         date: input.date,
         note: input.note,
-        added: input.taxAdded ? 1 : 0,
+        ...extra,
         total,
         paid,
         by: user.account_id,
@@ -99,8 +122,11 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
   } else {
     await tx.batch([
       {
-        sql: "UPDATE bills SET party_id = ?, date = ?, note = ?, tax_added = ?, total = ?, paid = ? WHERE id = ? AND shop_id = ?",
-        args: [party, input.date, input.note, input.taxAdded ? 1 : 0, total, paid, id, shop],
+        sql: `UPDATE bills SET party_id = :party, date = :date, note = :note, tax_added = :added,
+                discount = :discount, method = :method, state_code = :state,
+                party_tax_number = :taxNumber, total = :total, paid = :paid
+              WHERE id = :id AND shop_id = :shop`,
+        args: { party, date: input.date, note: input.note, ...extra, total, paid, id, shop },
       },
       { sql: "DELETE FROM lines WHERE bill_id = ?", args: [id] },
     ]);
@@ -108,9 +134,10 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
   const billId = id;
   await tx.batch(
     lines.map((line) => ({
-      sql: `INSERT INTO lines (bill_id, product_id, qty, price, total, tax_rate, tax, expiry)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [billId, line.productId, line.qty, line.price, line.total, line.rate, line.tax,
+      sql: `INSERT INTO lines (bill_id, product_id, qty, price, discount, total, tax_rate, tax, hsn, expiry)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [billId, line.productId, line.qty, line.price, line.discount, line.total, line.rate,
+        line.tax, line.hsn,
         input.kind === "buy" ? line.expiry : null],
     })),
   );

@@ -88,6 +88,11 @@ export function ProductForm({ product }: { product?: Product }) {
             defaultValue={product?.tax_rate ? String(product.tax_rate / 100) : ""} />
           <small>When you log a sale, choose if your prices include it</small>
         </label>
+        <label className="wide">
+          HSN or SAC code (optional)
+          <input name="hsn" inputMode="numeric" maxLength={12} defaultValue={product?.hsn} />
+          <small>4, 6 or 8 digits, printed on GST bills</small>
+        </label>
         <div className="code-row wide">
           <label>
             Barcode (optional)

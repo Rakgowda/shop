@@ -1,5 +1,5 @@
 import { DeleteButton } from "@/components/delete-button";
-import { ImportForm, ShopForm, StaffForm } from "@/components/owner-forms";
+import { ImportForm, RestoreForm, ShopForm, StaffForm } from "@/components/owner-forms";
 import { removeStaff } from "@/lib/actions/settings";
 import { requireOwner } from "@/lib/auth";
 import { all } from "@/lib/db";
@@ -57,11 +57,27 @@ export default async function Settings() {
               {EXPORTS.map(([file, name]) => <a key={file} href={`/export/${file}`} className="button" download>{name}</a>)}
             </p>
           </section>
+          <section>
+            <h2>Backup</h2>
+            <p>
+              One file with everything: products, bills, credit, expenses and cash closings. Keep a copy
+              somewhere other than this computer. Staff sign-ins aren&apos;t included.
+            </p>
+            <p className="actions">
+              <a href="/backup" className="button" download>Download backup</a>
+              <a href="/backup?photos=0" className="button" download>Without photos</a>
+            </p>
+            <details>
+              <summary>Restore a backup</summary>
+              <p>This replaces everything in this shop. Download a backup first if you might want today&apos;s records.</p>
+              <RestoreForm />
+            </details>
+          </section>
           <section id="import">
             <h2>Import products</h2>
             <p>
               Use a CSV file with these columns: Name, Buy price, Sell price, and any of Product code, Barcode,
-              Category, Unit, Tax %, Low stock level, Stock and Notes. The products export has the same layout.
+              HSN code, Category, Unit, Tax %, Low stock level, Stock and Notes. The products export has the same layout.
             </p>
             <p>A product with the same name is updated. Its stock isn&apos;t changed.</p>
             <ImportForm />

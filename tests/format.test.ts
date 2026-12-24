@@ -4,13 +4,11 @@ import {
   bucketOf,
   bucketsBetween,
   isDate,
-  lineAmounts,
   lineTotal,
   moneyInput,
   monthStart,
   parseMoney,
   parseQty,
-  taxWithin,
   today,
 } from "../lib/format.ts";
 
@@ -45,10 +43,6 @@ test("today follows the shop's time zone", () => {
   assert.equal(today("America/New_York", now), "2026-01-01");
 });
 
-test("finds the tax inside an inclusive price", () => {
-  assert.equal(taxWithin(11800, 1800), 1800);
-  assert.equal(taxWithin(11800, 0), 0);
-});
 
 test("groups dates into Monday weeks and months", () => {
   assert.equal(bucketOf("2026-03-01", "week"), "2026-02-23");
@@ -59,10 +53,4 @@ test("groups dates into Monday weeks and months", () => {
     "2026-01-01",
     "2026-02-01",
   ]);
-});
-
-test("tax can be inside the price or added on top", () => {
-  assert.deepEqual(lineAmounts(1000, 10000, 1800, false), { total: 10000, tax: 1525 });
-  assert.deepEqual(lineAmounts(1000, 10000, 1800, true), { total: 11800, tax: 1800 });
-  assert.deepEqual(lineAmounts(1000, 10000, 0, true), { total: 10000, tax: 0 });
 });

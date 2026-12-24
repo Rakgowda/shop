@@ -2,23 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import { hashPassword, requireOwner } from "../auth";
-import { run, write } from "../db";
-import { isEmail, isUniqueError, passwordError, text } from "../forms";
+import { Problem, run, write } from "../db";
+import { attempt, isEmail, isUniqueError, passwordError, readTaxNumber, text } from "../forms";
+import { isUpiId } from "../india";
 import type { Result } from "../types";
 
 export async function updateShop(form: FormData): Promise<Result> {
   const user = await requireOwner();
-  const name = text(form, "shop_name", 80);
-  if (!name) return { error: "Enter your shop's name." };
-  await run("UPDATE users SET shop_name = ?, address = ?, phone = ?, tax_number = ? WHERE id = ?", [
-    name,
-    text(form, "address", 300),
-    text(form, "phone", 30),
-    text(form, "tax_number", 40),
-    user.shop_id,
-  ]);
-  revalidatePath("/", "layout");
-  return { message: "Changes saved." };
+  return attempt(async () => {
+    const name = text(form, "shop_name", 80);
+    const upiId = text(form, "upi_id", 320);
+    if (!name) throw new Problem("Enter your shop's name.");
+    if (upiId && !isUpiId(upiId)) throw new Problem("Enter your UPI ID like shopname@bank.");
+    await run(
+      "UPDATE users SET shop_name = ?, address = ?, phone = ?, tax_number = ?, upi_id = ? WHERE id = ?",
+      [name, text(form, "address", 300), text(form, "phone", 30), readTaxNumber(form, user.currency), upiId, user.shop_id],
+    );
+    revalidatePath("/", "layout");
+    return { message: "Changes saved." };
+  });
 }
 
 export async function addStaff(form: FormData): Promise<Result> {

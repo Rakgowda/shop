@@ -13,7 +13,7 @@ import type { Product, Result, User } from "../types";
 
 type Fields = Pick<
   Product,
-  | "name" | "sku" | "barcode" | "category" | "unit"
+  | "name" | "sku" | "barcode" | "hsn" | "category" | "unit"
   | "buy_price" | "sell_price" | "tax_rate" | "low_stock" | "notes"
 >;
 
@@ -31,11 +31,14 @@ function readFields(get: (name: keyof Fields) => string): Fields {
   if (sell === null) throw new Problem("Enter the sell price as a number, such as 12.50.");
   if (low === null) throw new Problem("Enter the low stock level as a number.");
   if (tax === null || tax > 10_000) throw new Problem("Enter the tax rate as a percentage from 0 to 100.");
+  const hsn = get("hsn").replace(/\s/g, "");
+  if (!/^(\d{4}|\d{6}|\d{8})?$/.test(hsn)) throw new Problem("An HSN or SAC code has 4, 6 or 8 digits.");
   return {
     name,
     unit,
     sku: get("sku").slice(0, 60),
     barcode: get("barcode").slice(0, 60),
+    hsn,
     category: get("category").slice(0, 60),
     buy_price: buy,
     sell_price: sell,
@@ -47,8 +50,8 @@ function readFields(get: (name: keyof Fields) => string): Fields {
 
 async function insertProduct(tx: Transaction, shop: number, fields: Fields): Promise<number> {
   const [row] = await all<{ id: number }>(
-    `INSERT INTO products (shop_id, name, sku, barcode, category, unit, buy_price, sell_price, tax_rate, low_stock, notes)
-     VALUES (:shop, :name, :sku, :barcode, :category, :unit, :buy_price, :sell_price, :tax_rate, :low_stock, :notes)
+    `INSERT INTO products (shop_id, name, sku, barcode, hsn, category, unit, buy_price, sell_price, tax_rate, low_stock, notes)
+     VALUES (:shop, :name, :sku, :barcode, :hsn, :category, :unit, :buy_price, :sell_price, :tax_rate, :low_stock, :notes)
      RETURNING id`,
     { shop, ...fields },
     tx,
@@ -58,7 +61,7 @@ async function insertProduct(tx: Transaction, shop: number, fields: Fields): Pro
 
 async function changeProduct(tx: Transaction, shop: number, id: number, fields: Fields) {
   const { rowsAffected } = await tx.execute({
-    sql: `UPDATE products SET name = :name, sku = :sku, barcode = :barcode, category = :category,
+    sql: `UPDATE products SET name = :name, sku = :sku, barcode = :barcode, hsn = :hsn, category = :category,
             unit = :unit, buy_price = :buy_price, sell_price = :sell_price, tax_rate = :tax_rate,
             low_stock = :low_stock, notes = :notes WHERE id = :id AND shop_id = :shop`,
     args: { shop, id, ...fields },
@@ -78,7 +81,12 @@ function logOpeningStock(
     party: "",
     paid: "full",
     taxAdded: false,
-    lines: lines.map((line) => ({ ...line, expiry: null })),
+    discount: 0,
+    // Paid for before the shop started logging, so it isn't today's cash.
+    method: "",
+    stateCode: "",
+    partyTaxNumber: "",
+    lines: lines.map((line) => ({ ...line, discount: 0, expiry: null })),
   });
 }
 
@@ -178,6 +186,7 @@ const COLUMNS: Record<string, keyof Fields | "stock"> = {
   name: "name",
   "product code": "sku",
   barcode: "barcode",
+  "hsn code": "hsn",
   category: "category",
   unit: "unit",
   "buy price": "buy_price",

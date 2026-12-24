@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SalesChart } from "@/components/sales-chart";
 import { requireOwner } from "@/lib/auth";
 import { addDays, bucketsBetween, displayDate, GROUPS, isDate, money, monthStart, quantity, today, type Group } from "@/lib/format";
+import { isGst } from "@/lib/india";
 import { listProducts, report } from "@/lib/queries";
 
 export const metadata = { title: "Reports" };
@@ -54,6 +55,7 @@ export default async function Reports({ searchParams }: Props) {
           <Link key={name} href={`/reports?from=${start}&to=${end}&group=${by}`}
             aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
         ))}
+        {isGst(user.currency) && <Link href="/reports/gst">Monthly GST summary</Link>}
       </p>
       <Form key={`${from}${to}${group}`} action="/reports" className="filters">
         <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>

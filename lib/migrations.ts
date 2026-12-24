@@ -145,4 +145,32 @@ export const MIGRATIONS: string[][] = [
     // 1 when line prices were typed without tax. Totals include tax either way.
     "ALTER TABLE bills ADD COLUMN tax_added INTEGER NOT NULL DEFAULT 0",
   ],
+  [
+    "ALTER TABLE users ADD COLUMN upi_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE products ADD COLUMN hsn TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE parties ADD COLUMN tax_number TEXT NOT NULL DEFAULT ''",
+    // Money off the line itself, and off the whole bill. Totals are after both.
+    "ALTER TABLE lines ADD COLUMN discount INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE bills ADD COLUMN discount INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE lines ADD COLUMN hsn TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE bills ADD COLUMN party_tax_number TEXT NOT NULL DEFAULT ''",
+    // GST code of the other party's state, or '' when it's the shop's own state.
+    "ALTER TABLE bills ADD COLUMN state_code TEXT NOT NULL DEFAULT ''",
+    // How money changed hands. '' on entries from before this was recorded.
+    "ALTER TABLE bills ADD COLUMN method TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE payments ADD COLUMN method TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE expenses ADD COLUMN method TEXT NOT NULL DEFAULT ''",
+    // `opening` only counts for a shop's first closing. Later ones start from
+    // what the closing before left in the drawer: counted minus taken.
+    `CREATE TABLE closings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES users(id),
+      date TEXT NOT NULL,
+      opening INTEGER NOT NULL CHECK (opening >= 0),
+      counted INTEGER NOT NULL CHECK (counted >= 0),
+      taken INTEGER NOT NULL CHECK (taken BETWEEN 0 AND counted),
+      note TEXT NOT NULL,
+      UNIQUE (shop_id, date)
+    )`,
+  ],
 ];

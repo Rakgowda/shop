@@ -15,7 +15,7 @@ Open http://localhost:3000 and create an account. For production, use `npm run b
 
 ## Where data lives
 
-Everything is stored in a SQLite file, `data/shop.db`, created on first use. Back up that folder.
+Everything is stored in a SQLite file, `data/shop.db`, created on first use. Back up that folder, or use Settings to download a backup of one shop.
 
 Platforms such as Vercel don't keep files on disk. To host there, set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` to a hosted libSQL database such as Turso (see `.env.example`).
 
@@ -34,6 +34,11 @@ If the username or password has special characters, URL-encode them (`@` becomes
 - Log sales, purchases, returns and damaged stock, with several items on one bill
 - Print bills or share them on WhatsApp
 - Track what customers owe you and what you owe suppliers
+- GST bills with CGST and SGST or IGST, HSN codes and GSTINs, and a monthly GST summary
+- Discounts on an item or a whole bill, as an amount or a percentage
+- UPI codes that fill in the exact amount (add your UPI ID in Settings)
+- Daily cash closing, to compare the drawer with the log
+- Backup and restore in one file
 - Reports, expenses, expiry dates, low stock warnings, product photos
 - Find products with a barcode scanner or the phone camera (the camera needs https, or localhost)
 - Import products from CSV, and export everything to CSV
@@ -43,6 +48,8 @@ If the username or password has special characters, URL-encode them (`@` becomes
 
 - Stock is purchases plus returns, minus sales and damaged stock. It can't go below zero.
 - Each product has a tax rate. When logging, choose whether the prices you typed include tax or need it added on top. Totals always include tax, and the bill shows how much of it is tax.
+- Discounts come off before tax. One on the whole bill is shared across its items by price.
+- A cash closing covers everything paid in cash since the closing before it. It isn't frozen: editing an old entry changes what was expected.
 - Profit is sales without tax, minus the average cost (without tax) of what was sold, damaged stock and expenses. If you can't claim back tax on purchases, leave product tax rates empty.
 - Expiry warnings assume you sell the stock that expires soonest first, and never sell expired stock.
 - Money is stored in whole cents or paise, and quantities to 3 decimals.

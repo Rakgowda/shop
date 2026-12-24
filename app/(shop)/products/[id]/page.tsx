@@ -9,7 +9,7 @@ import { removeProduct, restoreProduct } from "@/lib/actions/products";
 import { requireUser } from "@/lib/auth";
 import { money, percent, quantity, taxName, today } from "@/lib/format";
 import { getProduct, listBills, listParties, listProducts } from "@/lib/queries";
-import { forForm, KINDS, STAFF_KINDS } from "@/lib/types";
+import { forForm, forPeople, KINDS, payee, STAFF_KINDS } from "@/lib/types";
 
 export const metadata = { title: "Product" };
 
@@ -27,9 +27,6 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     listParties(user.shop_id),
   ]);
   const cash = (value: number) => money(value, user.currency);
-  const people = parties
-    .filter((party) => owner || party.kind === "customer")
-    .map(({ kind, name }) => ({ kind, name }));
 
   return (
     <>
@@ -38,7 +35,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           {product.photo > 0 && <img src={`/photos/${product.id}?v=${product.photo}`} alt={product.name} />}
           <div>
             <h1>{product.name}</h1>
-            <p className="product-meta">{[product.category, product.sku, product.barcode].filter(Boolean).join(", ")}</p>
+            <p className="product-meta">{[product.category, product.sku, product.barcode, product.hsn && `HSN ${product.hsn}`].filter(Boolean).join(", ")}</p>
             <Stock product={product} />
             {product.notes && <p className="notes">{product.notes}</p>}
           </div>
@@ -62,7 +59,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               {/* Remount when saved prices change so the form picks up the new ones.
                   Keys are sent to the browser, so staff must not get the buy price in one. */}
               <LogForm key={owner ? `${product.buy_price}-${product.sell_price}` : product.sell_price} products={forForm(products, user)}
-                people={people} currency={user.currency} today={today(user.timezone)} kinds={kinds}
+                people={forPeople(parties, user)} shop={payee(user)} today={today(user.timezone)} kinds={kinds}
                 preset={product.id} />
             </>
           )}

@@ -21,7 +21,7 @@ export default async function Expenses({ searchParams }: Props) {
     <div className="split">
       <section>
         <h1>Expenses</h1>
-        <ExpenseForm today={date} categories={[...new Set(expenses.map((expense) => expense.category))]} />
+        <ExpenseForm today={date} currency={user.currency} categories={[...new Set(expenses.map((expense) => expense.category))]} />
       </section>
       <section>
         <Form key={from} action="/expenses" className="filters">

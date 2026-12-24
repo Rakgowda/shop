@@ -5,7 +5,7 @@ import { Stock } from "@/components/stock";
 import { requireUser } from "@/lib/auth";
 import { displayDate, money, quantity, today } from "@/lib/format";
 import { listBills, listExpiring, listParties, listProducts, monthRange, report, soon } from "@/lib/queries";
-import { forForm, KINDS, STAFF_KINDS } from "@/lib/types";
+import { forForm, forPeople, KINDS, payee, STAFF_KINDS } from "@/lib/types";
 
 export default async function Home() {
   const user = await requireUser();
@@ -36,14 +36,11 @@ export default async function Home() {
     );
 
   const low = products.filter((p) => p.stock <= p.low_stock);
-  const people = parties
-    .filter((party) => owner || party.kind === "customer")
-    .map(({ kind, name }) => ({ kind, name }));
   return (
     <div className="split">
       <section>
         <h1>{owner ? "Log a buy or sell" : "Log a sale"}</h1>
-        <LogForm products={forForm(products, user)} people={people} currency={user.currency}
+        <LogForm products={forForm(products, user)} people={forPeople(parties, user)} shop={payee(user)}
           today={date} kinds={kinds} />
       </section>
       <div>

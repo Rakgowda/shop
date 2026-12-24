@@ -2,16 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { lineNet, parseDiscount } from "../amounts";
 import { requireOwner, requireUser } from "../auth";
 import { removeBill, saveBill, type BillInput } from "../bills";
 import { all, Problem, write } from "../db";
-import { attempt, readDate, text } from "../forms";
-import { isDate, parseMoney, parseQty } from "../format";
+import { attempt, readDate, readMethod, readTaxNumber, text } from "../forms";
+import { isDate, lineTotal, parseMoney, parseQty } from "../format";
+import { isGst, stateName, stateOf } from "../india";
 import { isKind, KIND_LABEL, STAFF_KINDS, type Kind, type Result, type User } from "../types";
 
-function readBill(form: FormData, user: User, kind: Kind): BillInput {
+function readBill(form: FormData, user: User, kind: Kind, editing = false): BillInput {
   const column = (name: string) => form.getAll(name).map((value) => String(value).trim());
-  const [products, qtys, prices, expiries] = ["product", "qty", "price", "expiry"].map(column);
+  const [products, qtys, prices, discounts, expiries] =
+    ["product", "qty", "price", "discount", "expiry"].map(column);
   if (!products.length) throw new Problem("Add at least one item.");
   if (products.length > 200) throw new Problem("Split this into bills of up to 200 items.");
 
@@ -23,8 +26,25 @@ function readBill(form: FormData, user: User, kind: Kind): BillInput {
     if (!qty) throw new Problem("Enter a quantity above zero, with up to 3 decimals.");
     if (price === null) throw new Problem("Enter each price as a number, such as 12.50.");
     if (expiry && !isDate(expiry)) throw new Problem("Choose a valid expiry date.");
-    return { productId: Number(product), qty, price, expiry };
+    const discount = kind === "damage" ? 0 : parseDiscount(discounts[index] ?? "", lineTotal(qty, price));
+    if (discount === null)
+      throw new Problem("Enter each discount as an amount such as 5, or 10%, up to the item's price.");
+    return { productId: Number(product), qty, price, discount, expiry };
   });
+
+  if (kind === "damage")
+    return {
+      kind, date: readDate(form, user), note: text(form, "note", 500), party: "", paid: "full",
+      taxAdded: false, discount: 0, method: "", stateCode: "", partyTaxNumber: "", lines,
+    };
+
+  const subtotal = lines.reduce((sum, line) => sum + lineNet(line), 0);
+  const discount = parseDiscount(text(form, "bill_discount"), subtotal);
+  if (discount === null)
+    throw new Problem("Enter the bill discount as an amount such as 50, or 10%, up to the bill's total.");
+  const gst = isGst(user.currency);
+  const stateCode = gst ? text(form, "state_code") : "";
+  if (stateCode && !stateName(stateCode)) throw new Problem("Choose a state from the list.");
 
   const payment = text(form, "payment");
   const paid = payment === "later" ? 0 : payment === "part" ? parseMoney(text(form, "paid")) : "full";
@@ -35,7 +55,12 @@ function readBill(form: FormData, user: User, kind: Kind): BillInput {
     note: text(form, "note", 500),
     party: text(form, "party", 120),
     paid,
-    taxAdded: kind !== "damage" && text(form, "tax_added") === "1",
+    taxAdded: text(form, "tax_added") === "1",
+    discount,
+    // Entries from before payment methods were recorded can stay without one.
+    method: paid === 0 || (editing && !text(form, "method")) ? "" : readMethod(form),
+    stateCode: stateCode === stateOf(user.tax_number) ? "" : stateCode,
+    partyTaxNumber: gst ? readTaxNumber(form, user.currency) : "",
     lines,
   };
 }
@@ -66,7 +91,7 @@ export async function updateBill(form: FormData): Promise<Result> {
   const user = await requireOwner();
   const id = Number(form.get("id"));
   const result = await attempt(async () => {
-    const input = readBill(form, user, await findKind(user, id));
+    const input = readBill(form, user, await findKind(user, id), true);
     await write((tx) => saveBill(tx, user, input, id));
     return {};
   });
