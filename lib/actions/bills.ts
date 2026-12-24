@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { lineNet, parseDiscount } from "../amounts";
+import { bagsQty, MAX_BAGS, packBags } from "../bags";
 import { requireOwner, requireUser } from "../auth";
 import { removeBill, saveBill, type BillInput } from "../bills";
 import { all, Problem, write } from "../db";
@@ -13,23 +14,29 @@ import { isKind, KIND_LABEL, STAFF_KINDS, type Kind, type Result, type User } fr
 
 function readBill(form: FormData, user: User, kind: Kind, editing = false): BillInput {
   const column = (name: string) => form.getAll(name).map((value) => String(value).trim());
-  const [products, qtys, prices, discounts, expiries] =
-    ["product", "qty", "price", "discount", "expiry"].map(column);
+  const [products, qtys, prices, discounts, expiries, bagLists, tares] =
+    ["product", "qty", "price", "discount", "expiry", "bags", "bag_tare"].map(column);
   if (!products.length) throw new Problem("Add at least one item.");
   if (products.length > 200) throw new Problem("Split this into bills of up to 200 items.");
 
   const lines = products.map((product, index) => {
-    const qty = parseQty(qtys[index] ?? "");
+    const bags = bagLists[index] ? bagLists[index].split(" ").map((bag) => parseQty(bag) ?? 0) : [];
+    const bagTare = bags.length && tares[index] ? parseQty(tares[index]) : 0;
+    // Bags decide the quantity, so the two can't disagree.
+    const qty = bags.length ? bagsQty(bags, bagTare ?? 0) : parseQty(qtys[index] ?? "");
     const price = kind === "damage" ? 0 : parseMoney(prices[index] ?? "");
     const expiry = expiries[index] || null;
     if (!Number(product)) throw new Problem("Choose a product for every item.");
+    if (bagTare === null) throw new Problem("Enter the empty bag's weight as a number, such as 0.5.");
+    if (bags.length > MAX_BAGS) throw new Problem(`One item can have up to ${MAX_BAGS} bags.`);
+    if (bags.length && !qty) throw new Problem("Check the bag weights. Each bag must weigh more than an empty one.");
     if (!qty) throw new Problem("Enter a quantity above zero, with up to 3 decimals.");
     if (price === null) throw new Problem("Enter each price as a number, such as 12.50.");
     if (expiry && !isDate(expiry)) throw new Problem("Choose a valid expiry date.");
     const discount = kind === "damage" ? 0 : parseDiscount(discounts[index] ?? "", lineTotal(qty, price));
     if (discount === null)
       throw new Problem("Enter each discount as an amount such as 5, or 10%, up to the item's price.");
-    return { productId: Number(product), qty, price, discount, expiry };
+    return { productId: Number(product), qty, price, discount, expiry, bags: packBags(bags), bagTare };
   });
 
   if (kind === "damage")

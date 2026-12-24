@@ -86,7 +86,7 @@ function logOpeningStock(
     method: "",
     stateCode: "",
     partyTaxNumber: "",
-    lines: lines.map((line) => ({ ...line, discount: 0, expiry: null })),
+    lines: lines.map((line) => ({ ...line, discount: 0, expiry: null, bags: "", bagTare: 0 })),
   });
 }
 

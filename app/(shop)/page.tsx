@@ -40,7 +40,7 @@ export default async function Home() {
     <div className="split">
       <section>
         <h1>{owner ? "Log a buy or sell" : "Log a sale"}</h1>
-        <LogForm products={forForm(products, user)} people={forPeople(parties, user)} shop={payee(user)}
+        <LogForm products={forForm(products, user)} people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id}
           today={date} kinds={kinds} />
       </section>
       <div>

@@ -4,10 +4,11 @@ import { all, Problem, write } from "./db";
 import { CURRENCIES, isDate, today } from "./format";
 import type { User } from "./types";
 
-const VERSION = 1;
+// 2 added bag weights.
+const VERSION = 2;
 
 /** `ref` columns point at another table's row and are renumbered when restored. */
-type Column = "int" | "text" | "date" | "date?" | { ref: Table | "staff"; optional?: true };
+type Column = "int" | "text" | "bags" | "date" | "date?" | { ref: Table | "staff"; optional?: true };
 type Table = "products" | "parties" | "bills" | "lines" | "payments" | "expenses" | "closings";
 
 const TABLES: Record<Table, Record<string, Column>> = {
@@ -26,6 +27,7 @@ const TABLES: Record<Table, Record<string, Column>> = {
   lines: {
     bill_id: { ref: "bills" }, product_id: { ref: "products" }, qty: "int", price: "int",
     discount: "int", total: "int", tax_rate: "int", tax: "int", hsn: "text", expiry: "date?",
+    bags: "bags", bag_tare: "int",
   },
   payments: { party_id: { ref: "parties" }, amount: "int", date: "date", note: "text", method: "text" },
   expenses: { category: "text", amount: "int", date: "date", note: "text", method: "text" },
@@ -83,6 +85,7 @@ function rowsOf(value: unknown): Row[] {
 function valueOf(value: unknown, type: Exclude<Column, object>): InValue {
   if (type === "int" && Number.isSafeInteger(value) && Number(value) >= 0) return Number(value);
   if (type === "text" && typeof value === "string") return value;
+  if (type === "bags" && typeof value === "string" && /^(\d{1,12}( \d{1,12})*)?$/.test(value)) return value;
   if (type === "date?" && value === null) return null;
   if (type.startsWith("date") && typeof value === "string" && isDate(value)) return value;
   throw new Problem(INVALID);
@@ -100,7 +103,8 @@ async function inBatches(tx: Transaction, statements: { sql: string; args: InVal
 export async function restoreBackup(user: User, backup: unknown) {
   const file = (backup ?? {}) as Row;
   if (file.app !== "shop-log") throw new Problem(INVALID);
-  if (file.version !== VERSION) throw new Problem("This backup is from a newer version of Shop log. Update first.");
+  if (!Number.isInteger(file.version) || Number(file.version) < 1) throw new Problem(INVALID);
+  if (Number(file.version) > VERSION) throw new Problem("This backup is from a newer version of Shop log. Update first.");
   const details = (file.shop ?? {}) as Record<(typeof SHOP)[number], string>;
   try {
     if (!Object.hasOwn(CURRENCIES, details.currency) || !details.shop_name) throw new Error();
@@ -110,6 +114,7 @@ export async function restoreBackup(user: User, backup: unknown) {
   }
   const tables = (file.tables ?? {}) as Row;
   const shop = user.shop_id;
+  if (file.version === 1) tables.lines = rowsOf(tables.lines).map((line) => ({ bags: "", bag_tare: 0, ...line }));
 
   try {
     return await write(async (tx) => {

@@ -1,4 +1,5 @@
 import { lineNet } from "./amounts";
+import { bagsText } from "./bags";
 import { displayDate, money, percent, quantity, taxName } from "./format";
 import { isGst, splitTax } from "./india";
 import { KIND_LABEL, type Bill, type User } from "./types";
@@ -48,14 +49,14 @@ export function whatsAppLink(bill: Bill, user: User): string {
     "",
     ...bill.lines.map(
       (line) =>
-        `${line.product}: ${quantity(line.qty)} ${line.unit} x ${cash(line.price)}${line.discount ? ` less ${cash(line.discount)}` : ""} = ${cash(lineNet(line))}`,
+        `${line.product}: ${quantity(line.qty)} ${line.unit} x ${cash(line.price)}${line.discount ? ` less ${cash(line.discount)}` : ""} = ${cash(lineNet(line))}${line.bags && `\n${bagsText(line)}`}`,
     ),
     "",
     ...(bill.discount ? [`Discount: −${cash(bill.discount)}`] : []),
     ...(bill.tax_added ? taxes : []),
     `*Total: ${cash(bill.total)}*`,
     ...(bill.tax_added ? [] : taxes),
-    ...(due > 0 && bill.kind === "sell" ? [`On credit: ${cash(due)}`] : []),
+    ...(due > 0 && bill.kind !== "return" ? [`On credit: ${cash(due)}`] : []),
   ].join("\n");
   // Without a country code WhatsApp can't find the number, so let the person pick a chat.
   const phone = bill.party_phone.startsWith("+") ? bill.party_phone.replace(/\D/g, "") : "";

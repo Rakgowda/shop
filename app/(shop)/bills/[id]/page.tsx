@@ -6,6 +6,7 @@ import { UpiCode } from "@/components/qr";
 import { deleteBill } from "@/lib/actions/bills";
 import { requireUser } from "@/lib/auth";
 import { lineNet } from "@/lib/amounts";
+import { bagsText } from "@/lib/bags";
 import { displayDate, money, quantity } from "@/lib/format";
 import { isGst, stateName, stateOf } from "@/lib/india";
 import { getParty, listBills } from "@/lib/queries";
@@ -40,7 +41,7 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
     <>
       <div className="actions no-print">
         {priced && <PrintButton />}
-        {(bill.kind === "sell" || bill.kind === "return") && (
+        {priced && (
           <a className="button" href={whatsAppLink(bill, user)} target="_blank" rel="noreferrer">Share on WhatsApp</a>
         )}
         {owner && <Link className="button" href={`/bills/${bill.id}/edit`}>Edit</Link>}
@@ -82,6 +83,7 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
                     {quantity(line.qty)} {line.unit}{priced && ` x ${cash(line.price)}`}
                     {line.discount > 0 && `, less ${cash(line.discount)}`}
                     {line.expiry && `, expires ${displayDate(line.expiry)}`}
+                    {line.bags && <><br />{bagsText(line)}</>}
                     {line.hsn && <><br />HSN {line.hsn}</>}
                   </small>
                 </td>

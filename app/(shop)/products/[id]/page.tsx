@@ -59,7 +59,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               {/* Remount when saved prices change so the form picks up the new ones.
                   Keys are sent to the browser, so staff must not get the buy price in one. */}
               <LogForm key={owner ? `${product.buy_price}-${product.sell_price}` : product.sell_price} products={forForm(products, user)}
-                people={forPeople(parties, user)} shop={payee(user)} today={today(user.timezone)} kinds={kinds}
+                people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id} today={today(user.timezone)} kinds={kinds}
                 preset={product.id} />
             </>
           )}

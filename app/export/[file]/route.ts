@@ -2,6 +2,7 @@ import { requireOwner } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { all } from "@/lib/db";
 import { listBills, listExpenses, listParties, listProducts } from "@/lib/queries";
+import { bagWeights, unpackBags } from "@/lib/bags";
 import { gstMonth } from "@/lib/gst";
 import { addDays, isDate, monthStart, today } from "@/lib/format";
 import { KIND_LABEL, type User } from "@/lib/types";
@@ -19,12 +20,13 @@ const FILES: Record<string, (shop: number, user: User, month: string) => Promise
     ]),
   ],
   log: async (shop) => [
-    ["Date", "Type", "Number", "Product", "Quantity", "Unit", "Price each", "Item discount", "Total after discounts", "Tax included", "Price each is before tax", "Expiry", "Customer or supplier", "Customer or supplier tax number", "Bill discount", "Bill total", "Bill paid at the time", "Paid by", "Logged by", "Note"],
+    ["Date", "Type", "Number", "Product", "Quantity", "Unit", "Price each", "Item discount", "Total after discounts", "Tax included", "Price each is before tax", "Expiry", "Customer or supplier", "Customer or supplier tax number", "Bill discount", "Bill total", "Bill paid at the time", "Paid by", "Logged by", "Note", "Bags", "Bag weights", "Empty bag weight"],
     ...(await listBills(shop, {}, -1)).flatMap((bill) =>
       bill.lines.map((line) => [
         bill.date, KIND_LABEL[bill.kind], bill.number, line.product, line.qty / 1000, line.unit,
         cash(line.price), cash(line.discount), cash(line.total), cash(line.tax), bill.tax_added ? "Yes" : "No", line.expiry ?? "", bill.party,
         bill.party_tax_number, cash(bill.discount), cash(bill.total), cash(bill.paid), bill.method, bill.created_by, bill.note,
+        ...(line.bags ? [unpackBags(line.bags).length, bagWeights(unpackBags(line.bags)), line.bag_tare / 1000] : ["", "", ""]),
       ]),
     ),
   ],

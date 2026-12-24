@@ -1,23 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { logBill, updateBill } from "@/lib/actions/bills";
 import { billAmounts, lineNet, parseDiscount } from "@/lib/amounts";
+import { unpackBags } from "@/lib/bags";
 import { lineTotal, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
 import { isGst, STATES, stateName, stateOf } from "@/lib/india";
 import { METHODS, methodName, type Bill, type FormProduct, type Kind, type Person } from "@/lib/types";
+import { BagCounter, bagsTotal } from "./bags";
 import { Feedback } from "./feedback";
 import { UpiCode, type Payee } from "./qr";
 import { ScanButton } from "./scan";
 import { useSubmit } from "./use-submit";
 
-type Row = { key: number; product: string; qty: string; price: string; discount: string; expiry: string };
+type Row = {
+  key: number; product: string; qty: string; price: string; discount: string; expiry: string;
+  weighing: boolean; bags: string[]; tare: string;
+};
+/** Weighed bags kept on this device until they're logged. Has no prices, as the device may be shared. */
+type Draft = { kind: Kind; rows: Pick<Row, "product" | "qty" | "bags" | "tare">[] };
+function storeDraft(key: string, draft: Draft | null) {
+  try {
+    if (draft) localStorage.setItem(key, JSON.stringify(draft));
+    else localStorage.removeItem(key);
+  } catch {
+    // Weighing still works without a copy on the device.
+  }
+}
+const qtyText = (row: Row) => {
+  if (!row.bags.length) return row.qty;
+  const total = bagsTotal(row);
+  return total ? qtyInput(total) : "";
+};
 type Payment = "full" | "later" | "part";
 type Props = {
   products: FormProduct[];
   people: Person[];
   shop: Payee;
+  userId: number;
   today: string;
   kinds: Kind[];
   /** Product already chosen on the first item. */
@@ -33,7 +54,7 @@ const TEXT = {
   damage: { tab: "Damaged", total: "", person: "", full: "", later: "", submit: "Log damaged stock" },
 } satisfies Record<Kind, object>;
 
-export function LogForm({ products, people, shop, today, kinds, preset, bill }: Props) {
+export function LogForm({ products, people, shop, userId, today, kinds, preset, bill }: Props) {
   const { currency } = shop;
   const gst = isGst(currency);
   const homeState = stateOf(shop.tax_number);
@@ -45,6 +66,7 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
   };
   const newRow = (kind: Kind, product = "", qty = ""): Row => ({
     key: nextKey.current++, product, qty, price: priceFor(product, kind), discount: "", expiry: "",
+    weighing: false, bags: [], tare: "",
   });
   const firstRow = (kind: Kind): Row => ({ ...newRow(kind, preset ? String(preset) : ""), key: 0 });
 
@@ -58,6 +80,9 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
           price: moneyInput(line.price),
           discount: line.discount ? moneyInput(line.discount) : "",
           expiry: line.expiry ?? "",
+          weighing: Boolean(line.bags),
+          bags: unpackBags(line.bags).map(qtyInput),
+          tare: line.bag_tare ? qtyInput(line.bag_tare) : "",
         }))
       : [firstRow(kinds[0])],
   );
@@ -79,8 +104,13 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
   const [note, setNote] = useState(bill?.note ?? "");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
+  const draftKey = `weighing-${userId}-${preset ?? ""}`;
+  const [recovered, setRecovered] = useState(false);
+  const [draftRead, setDraftRead] = useState(false);
   const { result, pending, onSubmit } = useSubmit(bill ? updateBill : logBill, () => {
     if (bill) return;
+    storeDraft(draftKey, null);
+    setRecovered(false);
     setRows([firstRow(kind)]);
     setPayment("full");
     setPaidNow("");
@@ -88,6 +118,32 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
     choosePerson("");
     setNote("");
   });
+
+  // Read after the first render, because the server can't see what this device kept.
+  useEffect(() => {
+    if (bill) return;
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Draft | null;
+      if (draft && kinds.includes(draft.kind)) {
+        setKind(draft.kind);
+        setRows(draft.rows.map(({ product, qty, bags, tare }) => ({
+          ...newRow(draft.kind, products.some((p) => String(p.id) === product) ? product : "", qty),
+          bags: bags.map(String), tare, weighing: bags.length > 0,
+        })));
+        setRecovered(true);
+      }
+    } catch {
+      // Storage is off or the draft is damaged: start with an empty form.
+    }
+    setDraftRead(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!draftRead) return;
+    storeDraft(draftKey, rows.some((row) => row.bags.length)
+      ? { kind, rows: rows.map(({ product, qty, bags, tare }) => ({ product, qty, bags, tare })) }
+      : null);
+  }, [draftRead, draftKey, kind, rows]);
 
   const words = TEXT[kind];
   const priced = kind !== "damage";
@@ -98,7 +154,7 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
     (bill?.lines.findLast((line) => String(line.product_id) === id) ??
       products.find((p) => String(p.id) === id))?.tax_rate ?? 0;
   const lines = rows.map((row) => {
-    const qty = parseQty(row.qty) ?? 0;
+    const qty = parseQty(qtyText(row)) ?? 0;
     const price = parseMoney(row.price) ?? 0;
     const discount = parseDiscount(row.discount, lineTotal(qty, price)) ?? 0;
     return { qty, price, discount, rate: rateFor(row.product) };
@@ -145,9 +201,9 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
     const id = String(product.id);
     const added = newRow(kind, id, "1");
     setRows((current) => {
-      if (current.some((row) => row.product === id))
+      if (current.some((row) => row.product === id && !row.weighing))
         return current.map((row) =>
-          row.product === id ? { ...row, qty: qtyInput((parseQty(row.qty) ?? 0) + 1000) } : row,
+          row.product === id && !row.weighing ? { ...row, qty: qtyInput((parseQty(row.qty) ?? 0) + 1000) } : row,
         );
       return [...current.filter((row) => row.product), added];
     });
@@ -211,6 +267,12 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
       </div>
       <div aria-live="polite">{codeError && <p className="feedback error">{codeError}</p>}</div>
 
+      {recovered && (
+        <div className="recovered" role="status">
+          <p>The bags you weighed earlier are still here. Check the prices, or clear them if they&apos;re already logged.</p>
+          <button type="button" onClick={() => { setRows([firstRow(kind)]); setRecovered(false); }}>Clear</button>
+        </div>
+      )}
       {rows.map((row, index) => {
         const product = products.find((p) => String(p.id) === row.product);
         return (
@@ -230,7 +292,8 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
             </label>
             <label>
               Quantity{product && ` (${product.unit})`}
-              <input name="qty" inputMode="decimal" autoComplete="off" required value={row.qty}
+              <input name="qty" inputMode="decimal" autoComplete="off" required readOnly={row.bags.length > 0}
+                value={qtyText(row)}
                 onChange={(event) => change(row.key, { qty: event.target.value })} />
               {product && <small>{quantity(product.stock)} in stock</small>}
             </label>
@@ -240,6 +303,17 @@ export function LogForm({ products, people, shop, today, kinds, preset, bill }: 
                 <input name="price" inputMode="decimal" autoComplete="off" required value={row.price}
                   onChange={(event) => change(row.key, { price: event.target.value })} />
               </label>
+            )}
+            <input type="hidden" name="bags" value={row.bags.map((bag) => (parseQty(bag) ? bag.trim() : "0")).join(" ")} />
+            <input type="hidden" name="bag_tare" value={row.tare} />
+            {row.weighing ? (
+              <BagCounter bags={row.bags} tare={row.tare} unit={product?.unit ?? ""}
+                onChange={(values) => change(row.key, values)}
+                onClose={() => change(row.key, {
+                  weighing: false, bags: [], tare: "", qty: qtyText(row),
+                })} />
+            ) : (
+              <button type="button" className="wide" onClick={() => change(row.key, { weighing: true })}>Weigh bags one by one</button>
             )}
             {priced && (
               <label>

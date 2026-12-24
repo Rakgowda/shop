@@ -27,7 +27,7 @@ export default async function EditBill({ params }: { params: Promise<{ id: strin
     <div className="narrow">
       <h1>Edit {KIND_LABEL[bill.kind].toLowerCase()} no. {bill.number}</h1>
       <LogForm products={forForm([...products, ...removed.filter((p) => p !== undefined)], user)}
-        people={forPeople(parties, user)} shop={payee(user)}
+        people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id}
         today={today(user.timezone)} kinds={[bill.kind]} bill={bill} />
       <p className="after-list"><Link href={`/bills/${bill.id}`}>Cancel</Link></p>
     </div>

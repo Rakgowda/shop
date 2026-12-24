@@ -176,6 +176,17 @@ details form { margin: 1rem 0; }
 .item > * { min-width: 0; }
 .item .wide { grid-column: 1 / -1; }
 .item .delete { align-self: end; justify-self: start; }
+.bags { display: grid; gap: 0.75rem; margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.bags > .delete { justify-self: start; margin-left: -0.5rem; }
+.bag-entry { display: grid; grid-template-columns: 1fr 4.5rem auto; align-items: end; gap: 0.75rem; }
+.bag-total { margin: 0; }
+.bag-total strong { font-size: 1.25rem; }
+.bag-total small { display: block; }
+.bags ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem 0.75rem; max-height: 16rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.bags li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) 2.75rem; align-items: center; }
+.bags li .delete { align-self: center; justify-self: stretch; min-height: 2.75rem; padding: 0; font-size: 1.5rem; }
+.recovered { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.recovered p { margin: 0; }
 .code-row { display: flex; align-items: end; gap: 0.75rem; }
 .code-row label { flex: 1; min-width: 0; }
 .check { display: flex; align-items: center; gap: 0.5rem; }

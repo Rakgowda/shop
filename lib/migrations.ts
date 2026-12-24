@@ -173,4 +173,10 @@ export const MIGRATIONS: string[][] = [
       UNIQUE (shop_id, date)
     )`,
   ],
+  [
+    // Weights of the bags that make up `qty`, in thousandths with spaces between,
+    // as they were on the scale. `bag_tare` is one empty bag, taken off each.
+    "ALTER TABLE lines ADD COLUMN bags TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE lines ADD COLUMN bag_tare INTEGER NOT NULL DEFAULT 0",
+  ],
 ];

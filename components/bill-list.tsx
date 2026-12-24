@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { countBags, unpackBags } from "@/lib/bags";
 import { displayDate, money, quantity } from "@/lib/format";
 import { KIND_LABEL, type Bill, type Kind } from "@/lib/types";
 
@@ -8,7 +9,9 @@ export function BillList({ bills, currency }: { bills: Bill[]; currency: string 
   return (
     <ul className="entries">
       {bills.map((bill) => {
-        const items = bill.lines.slice(0, 3).map((line) => `${quantity(line.qty)} ${line.unit} ${line.product}`);
+        const items = bill.lines.slice(0, 3).map((line) =>
+          `${quantity(line.qty)} ${line.unit} ${line.product}${line.bags && ` (${countBags(unpackBags(line.bags).length)})`}`,
+        );
         if (bill.lines.length > 3) items.push(`${bill.lines.length - 3} more`);
         const details = [bill.party, bill.note].filter(Boolean).join(", ");
         const due = bill.total - bill.paid;

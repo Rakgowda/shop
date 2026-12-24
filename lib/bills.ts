@@ -6,7 +6,15 @@ import { quantity } from "./format";
 import { isGst } from "./india";
 import type { Kind, Method, User } from "./types";
 
-export type LineInput = { productId: number; qty: number; price: number; discount: number; expiry: string | null };
+export type LineInput = {
+  productId: number;
+  qty: number;
+  price: number;
+  discount: number;
+  expiry: string | null;
+  bags: string;
+  bagTare: number;
+};
 
 export type BillInput = {
   kind: Kind;
@@ -134,11 +142,11 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
   const billId = id;
   await tx.batch(
     lines.map((line) => ({
-      sql: `INSERT INTO lines (bill_id, product_id, qty, price, discount, total, tax_rate, tax, hsn, expiry)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO lines (bill_id, product_id, qty, price, discount, total, tax_rate, tax, hsn, expiry, bags, bag_tare)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [billId, line.productId, line.qty, line.price, line.discount, line.total, line.rate,
         line.tax, line.hsn,
-        input.kind === "buy" ? line.expiry : null],
+        input.kind === "buy" ? line.expiry : null, line.bags, line.bagTare],
     })),
   );
   await checkStock(tx, input.kind, affected);

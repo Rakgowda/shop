@@ -81,6 +81,9 @@ export type Line = {
   tax_rate: number;
   hsn: string;
   expiry: string | null;
+  /** Weights of the bags in `qty`, or ''. Read with unpackBags. */
+  bags: string;
+  bag_tare: number;
 };
 
 export type Bill = {
