@@ -179,4 +179,8 @@ export const MIGRATIONS: string[][] = [
     "ALTER TABLE lines ADD COLUMN bags TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE lines ADD COLUMN bag_tare INTEGER NOT NULL DEFAULT 0",
   ],
+  [
+    // One empty bag of this product, filled in when weighing starts. 0 when not set.
+    "ALTER TABLE products ADD COLUMN bag_tare INTEGER NOT NULL DEFAULT 0",
+  ],
 ];

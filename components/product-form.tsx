@@ -88,6 +88,12 @@ export function ProductForm({ product }: { product?: Product }) {
             defaultValue={product?.tax_rate ? String(product.tax_rate / 100) : ""} />
           <small>When you log a sale, choose if your prices include it</small>
         </label>
+        <label>
+          Empty bag weight (optional)
+          <input name="bag_tare" inputMode="decimal"
+            defaultValue={product?.bag_tare ? qtyInput(product.bag_tare) : ""} />
+          <small>Such as 0.5. Taken off each bag you weigh</small>
+        </label>
         <label className="wide">
           HSN or SAC code (optional)
           <input name="hsn" inputMode="numeric" maxLength={12} defaultValue={product?.hsn} />

@@ -4,8 +4,8 @@ import { all, Problem, write } from "./db";
 import { CURRENCIES, isDate, today } from "./format";
 import type { User } from "./types";
 
-// 2 added bag weights.
-const VERSION = 2;
+// 2 added bag weights, 3 each product's empty bag weight.
+const VERSION = 3;
 
 /** `ref` columns point at another table's row and are renumbered when restored. */
 type Column = "int" | "text" | "bags" | "date" | "date?" | { ref: Table | "staff"; optional?: true };
@@ -14,7 +14,7 @@ type Table = "products" | "parties" | "bills" | "lines" | "payments" | "expenses
 const TABLES: Record<Table, Record<string, Column>> = {
   products: {
     name: "text", sku: "text", barcode: "text", hsn: "text", category: "text", unit: "text",
-    buy_price: "int", sell_price: "int", tax_rate: "int", low_stock: "int", notes: "text",
+    buy_price: "int", sell_price: "int", tax_rate: "int", low_stock: "int", bag_tare: "int", notes: "text",
     archived: "int", photo: "int",
   },
   parties: { kind: "text", name: "text", phone: "text", tax_number: "text" },
@@ -114,7 +114,9 @@ export async function restoreBackup(user: User, backup: unknown) {
   }
   const tables = (file.tables ?? {}) as Row;
   const shop = user.shop_id;
-  if (file.version === 1) tables.lines = rowsOf(tables.lines).map((line) => ({ bags: "", bag_tare: 0, ...line }));
+  const version = Number(file.version);
+  if (version < 3) tables.products = rowsOf(tables.products).map((product) => ({ bag_tare: 0, ...product }));
+  if (version < 2) tables.lines = rowsOf(tables.lines).map((line) => ({ bags: "", bag_tare: 0, ...line }));
 
   try {
     return await write(async (tx) => {

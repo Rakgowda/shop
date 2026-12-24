@@ -14,7 +14,7 @@ import type { Product, Result, User } from "../types";
 type Fields = Pick<
   Product,
   | "name" | "sku" | "barcode" | "hsn" | "category" | "unit"
-  | "buy_price" | "sell_price" | "tax_rate" | "low_stock" | "notes"
+  | "buy_price" | "sell_price" | "tax_rate" | "low_stock" | "bag_tare" | "notes"
 >;
 
 /** Checks typed values, whether they come from the form or a spreadsheet row. */
@@ -30,6 +30,8 @@ function readFields(get: (name: keyof Fields) => string): Fields {
   if (buy === null) throw new Problem("Enter the buy price as a number, such as 12.50.");
   if (sell === null) throw new Problem("Enter the sell price as a number, such as 12.50.");
   if (low === null) throw new Problem("Enter the low stock level as a number.");
+  const bagTare = parseQty(get("bag_tare") || "0");
+  if (bagTare === null) throw new Problem("Enter the empty bag's weight as a number, such as 0.5.");
   if (tax === null || tax > 10_000) throw new Problem("Enter the tax rate as a percentage from 0 to 100.");
   const hsn = get("hsn").replace(/\s/g, "");
   if (!/^(\d{4}|\d{6}|\d{8})?$/.test(hsn)) throw new Problem("An HSN or SAC code has 4, 6 or 8 digits.");
@@ -44,14 +46,15 @@ function readFields(get: (name: keyof Fields) => string): Fields {
     sell_price: sell,
     tax_rate: tax,
     low_stock: low,
+    bag_tare: bagTare,
     notes: get("notes").slice(0, 2000),
   };
 }
 
 async function insertProduct(tx: Transaction, shop: number, fields: Fields): Promise<number> {
   const [row] = await all<{ id: number }>(
-    `INSERT INTO products (shop_id, name, sku, barcode, hsn, category, unit, buy_price, sell_price, tax_rate, low_stock, notes)
-     VALUES (:shop, :name, :sku, :barcode, :hsn, :category, :unit, :buy_price, :sell_price, :tax_rate, :low_stock, :notes)
+    `INSERT INTO products (shop_id, name, sku, barcode, hsn, category, unit, buy_price, sell_price, tax_rate, low_stock, bag_tare, notes)
+     VALUES (:shop, :name, :sku, :barcode, :hsn, :category, :unit, :buy_price, :sell_price, :tax_rate, :low_stock, :bag_tare, :notes)
      RETURNING id`,
     { shop, ...fields },
     tx,
@@ -63,7 +66,7 @@ async function changeProduct(tx: Transaction, shop: number, id: number, fields: 
   const { rowsAffected } = await tx.execute({
     sql: `UPDATE products SET name = :name, sku = :sku, barcode = :barcode, hsn = :hsn, category = :category,
             unit = :unit, buy_price = :buy_price, sell_price = :sell_price, tax_rate = :tax_rate,
-            low_stock = :low_stock, notes = :notes WHERE id = :id AND shop_id = :shop`,
+            low_stock = :low_stock, bag_tare = :bag_tare, notes = :notes WHERE id = :id AND shop_id = :shop`,
     args: { shop, id, ...fields },
   });
   if (!rowsAffected) throw new Problem("This product no longer exists.");
@@ -193,6 +196,7 @@ const COLUMNS: Record<string, keyof Fields | "stock"> = {
   "sell price": "sell_price",
   "tax %": "tax_rate",
   "low stock level": "low_stock",
+  "empty bag weight": "bag_tare",
   notes: "notes",
   stock: "stock",
 };
@@ -230,6 +234,7 @@ export async function importProducts(form: FormData): Promise<Result> {
               sell_price: moneyInput(old.sell_price),
               tax_rate: moneyInput(old.tax_rate),
               low_stock: qtyInput(old.low_stock),
+              bag_tare: qtyInput(old.bag_tare),
             }
           : { unit: "pcs" };
         try {

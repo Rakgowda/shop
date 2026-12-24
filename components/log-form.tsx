@@ -64,6 +64,11 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
     if (!product) return "";
     return moneyInput((kind === "buy" ? product.buy_price : product.sell_price) ?? 0);
   };
+  /** The product's usual empty bag, to start from when weighing. */
+  const tareFor = (id: string) => {
+    const tare = products.find((p) => String(p.id) === id)?.bag_tare;
+    return tare ? qtyInput(tare) : "";
+  };
   const newRow = (kind: Kind, product = "", qty = ""): Row => ({
     key: nextKey.current++, product, qty, price: priceFor(product, kind), discount: "", expiry: "",
     weighing: false, bags: [], tare: "",
@@ -282,7 +287,12 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
               Product
               <select name="product" value={row.product} required
                 onChange={(event) =>
-                  change(row.key, { product: event.target.value, price: priceFor(event.target.value, kind) })
+                  change(row.key, {
+                    product: event.target.value,
+                    price: priceFor(event.target.value, kind),
+                    // A weight typed for this entry stays.
+                    tare: row.weighing && row.tare === tareFor(row.product) ? tareFor(event.target.value) : row.tare,
+                  })
                 }>
                 <option value="" disabled>Choose a product</option>
                 {products.map((p) => (
@@ -313,7 +323,7 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
                   weighing: false, bags: [], tare: "", qty: qtyText(row),
                 })} />
             ) : (
-              <button type="button" className="wide" onClick={() => change(row.key, { weighing: true })}>Weigh bags one by one</button>
+              <button type="button" className="wide" onClick={() => change(row.key, { weighing: true, tare: tareFor(row.product) })}>Weigh bags one by one</button>
             )}
             {priced && (
               <label>

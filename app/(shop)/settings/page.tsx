@@ -77,7 +77,7 @@ export default async function Settings() {
             <h2>Import products</h2>
             <p>
               Use a CSV file with these columns: Name, Buy price, Sell price, and any of Product code, Barcode,
-              HSN code, Category, Unit, Tax %, Low stock level, Stock and Notes. The products export has the same layout.
+              HSN code, Category, Unit, Tax %, Low stock level, Empty bag weight, Stock and Notes. The products export has the same layout.
             </p>
             <p>A product with the same name is updated. Its stock isn&apos;t changed.</p>
             <ImportForm />

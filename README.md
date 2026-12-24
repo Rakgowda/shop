@@ -36,7 +36,7 @@ If the username or password has special characters, URL-encode them (`@` becomes
 - Track what customers owe you and what you owe suppliers
 - GST bills with CGST and SGST or IGST, HSN codes and GSTINs, and a monthly GST summary
 - Discounts on an item or a whole bill, as an amount or a percentage
-- Weighing bag by bag, with the empty bag's weight taken off and every weight kept on the bill
+- Weighing bag by bag, with the empty bag's weight (saved on each product) taken off and every weight kept on the bill
 - UPI codes that fill in the exact amount (add your UPI ID in Settings)
 - Daily cash closing, to compare the drawer with the log
 - Backup and restore in one file

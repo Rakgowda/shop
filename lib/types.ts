@@ -50,6 +50,8 @@ export type Product = {
   /** Hundredths of a percent: 1800 is 18%. */
   tax_rate: number;
   low_stock: number;
+  /** Usual weight of one empty bag, or 0. */
+  bag_tare: number;
   notes: string;
   archived: number;
   /** 0 when there is no photo, otherwise changes with each upload. */
@@ -64,7 +66,7 @@ export type Product = {
 /** What the log form needs. Buy prices are left out for staff. */
 export type FormProduct = Pick<
   Product,
-  "id" | "name" | "sku" | "barcode" | "unit" | "sell_price" | "tax_rate" | "stock"
+  "id" | "name" | "sku" | "barcode" | "unit" | "sell_price" | "tax_rate" | "bag_tare" | "stock"
 > & { buy_price: number | null };
 
 export type Line = {
@@ -141,6 +143,7 @@ export function forForm(products: Product[], user: User): FormProduct[] {
     unit: p.unit,
     sell_price: p.sell_price,
     tax_rate: p.tax_rate,
+    bag_tare: p.bag_tare,
     stock: p.stock,
     buy_price: user.role === "owner" ? p.buy_price : null,
   }));

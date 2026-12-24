@@ -13,10 +13,10 @@ const cash = (minor: number) => minor / 100;
 
 const FILES: Record<string, (shop: number, user: User, month: string) => Promise<Rows>> = {
   products: async (shop) => [
-    ["Name", "Product code", "Barcode", "HSN code", "Category", "Unit", "Buy price", "Sell price", "Tax %", "Low stock level", "Stock", "Notes"],
+    ["Name", "Product code", "Barcode", "HSN code", "Category", "Unit", "Buy price", "Sell price", "Tax %", "Low stock level", "Empty bag weight", "Stock", "Notes"],
     ...(await listProducts(shop)).map((p) => [
       p.name, p.sku, p.barcode, p.hsn, p.category, p.unit, cash(p.buy_price), cash(p.sell_price),
-      p.tax_rate / 100, p.low_stock / 1000, p.stock / 1000, p.notes,
+      p.tax_rate / 100, p.low_stock / 1000, p.bag_tare / 1000, p.stock / 1000, p.notes,
     ]),
   ],
   log: async (shop) => [
