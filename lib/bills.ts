@@ -1,7 +1,7 @@
 import "server-only";
 import type { Transaction } from "@libsql/client";
 import { all, Problem } from "./db";
-import { lineTotal, quantity, taxWithin } from "./format";
+import { lineAmounts, quantity } from "./format";
 import type { Kind, User } from "./types";
 
 export type LineInput = { productId: number; qty: number; price: number; expiry: string | null };
@@ -13,6 +13,8 @@ export type BillInput = {
   party: string;
   /** "full" follows the total, whatever it comes to. */
   paid: number | "full";
+  /** Prices were typed without tax, so it goes on top. */
+  taxAdded: boolean;
   lines: LineInput[];
 };
 
@@ -60,9 +62,8 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
 
   const lines = input.lines.map((line) => {
     const price = input.kind === "damage" ? 0 : line.price;
-    const total = lineTotal(line.qty, price);
     const rate = rates.get(line.productId)!;
-    return { ...line, price, total, rate, tax: taxWithin(total, rate) };
+    return { ...line, price, rate, ...lineAmounts(line.qty, price, rate, input.taxAdded) };
   });
   const total = lines.reduce((sum, line) => sum + line.total, 0);
   const paid = input.paid === "full" ? total : input.paid;
@@ -77,16 +78,17 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
 
   if (id === undefined) {
     const [row] = await all<{ id: number }>(
-      `INSERT INTO bills (shop_id, kind, number, party_id, date, note, total, paid, created_by)
+      `INSERT INTO bills (shop_id, kind, number, party_id, date, note, tax_added, total, paid, created_by)
        VALUES (:shop, :kind,
          (SELECT COALESCE(MAX(number), 0) + 1 FROM bills WHERE shop_id = :shop AND kind = :kind),
-         :party, :date, :note, :total, :paid, :by) RETURNING id`,
+         :party, :date, :note, :added, :total, :paid, :by) RETURNING id`,
       {
         shop,
         kind: input.kind,
         party,
         date: input.date,
         note: input.note,
+        added: input.taxAdded ? 1 : 0,
         total,
         paid,
         by: user.account_id,
@@ -97,8 +99,8 @@ export async function saveBill(tx: Transaction, user: User, input: BillInput, id
   } else {
     await tx.batch([
       {
-        sql: "UPDATE bills SET party_id = ?, date = ?, note = ?, total = ?, paid = ? WHERE id = ? AND shop_id = ?",
-        args: [party, input.date, input.note, total, paid, id, shop],
+        sql: "UPDATE bills SET party_id = ?, date = ?, note = ?, tax_added = ?, total = ?, paid = ? WHERE id = ? AND shop_id = ?",
+        args: [party, input.date, input.note, input.taxAdded ? 1 : 0, total, paid, id, shop],
       },
       { sql: "DELETE FROM lines WHERE bill_id = ?", args: [id] },
     ]);

@@ -101,9 +101,11 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .switch label:first-of-type span { border-radius: 6px 0 0 6px; }
 .switch label:last-of-type span { border-radius: 0 6px 6px 0; }
 .switch input:checked + span { background: var(--tone); border-color: var(--tone); color: #fff; }
+.switch.small span { padding: 0.45rem; font: 500 1rem/1.5 Barlow, system-ui, sans-serif; }
 .switch input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
 .readout { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding: 0.75rem 1rem; border-radius: 6px; background: var(--ink); color: #fff; }
 .readout strong { margin-left: auto; color: var(--label); font: 600 3rem/1.1 var(--display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.readout .tax { flex-basis: 100%; text-align: right; }
 .till .primary { background: var(--tone); border-color: var(--tone); min-height: 3.25rem; }
 
 /* Figures and lists */

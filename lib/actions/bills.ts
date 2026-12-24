@@ -35,6 +35,7 @@ function readBill(form: FormData, user: User, kind: Kind): BillInput {
     note: text(form, "note", 500),
     party: text(form, "party", 120),
     paid,
+    taxAdded: kind !== "damage" && text(form, "tax_added") === "1",
     lines,
   };
 }

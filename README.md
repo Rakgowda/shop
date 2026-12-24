@@ -42,7 +42,7 @@ If the username or password has special characters, URL-encode them (`@` becomes
 ## How the numbers work
 
 - Stock is purchases plus returns, minus sales and damaged stock. It can't go below zero.
-- Prices include tax. Each bill shows the tax inside the total, using the product's rate.
+- Each product has a tax rate. When logging, choose whether the prices you typed include tax or need it added on top. Totals always include tax, and the bill shows how much of it is tax.
 - Profit is sales without tax, minus the average cost (without tax) of what was sold, damaged stock and expenses. If you can't claim back tax on purchases, leave product tax rates empty.
 - Expiry warnings assume you sell the stock that expires soonest first, and never sell expired stock.
 - Money is stored in whole cents or paise, and quantities to 3 decimals.

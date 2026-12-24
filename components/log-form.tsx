@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { logBill, updateBill } from "@/lib/actions/bills";
-import { lineTotal, money, moneyInput, parseMoney, parseQty, qtyInput, quantity } from "@/lib/format";
+import { lineAmounts, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
 import type { Bill, FormProduct, Kind } from "@/lib/types";
 import { Feedback } from "./feedback";
 import { ScanButton } from "./scan";
@@ -57,6 +57,7 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
   const [payment, setPayment] = useState<Payment>(
     !bill || bill.paid === bill.total ? "full" : bill.paid === 0 ? "later" : "part",
   );
+  const [taxAdded, setTaxAdded] = useState(Boolean(bill?.tax_added));
   const [party, setParty] = useState(bill?.party ?? "");
   const [note, setNote] = useState(bill?.note ?? "");
   const [code, setCode] = useState("");
@@ -71,9 +72,17 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
 
   const words = TEXT[kind];
   const priced = kind !== "damage";
-  const total = rows.reduce(
-    (sum, row) => sum + lineTotal(parseQty(row.qty) ?? 0, parseMoney(row.price) ?? 0), 0,
-  );
+  const tax = taxName(currency);
+  const showTax = priced && (taxAdded || products.some((p) => p.tax_rate > 0));
+  // An edited bill keeps the tax rate it was made with, as the server does.
+  const rateFor = (id: string) =>
+    (bill?.lines.findLast((line) => String(line.product_id) === id) ??
+      products.find((p) => String(p.id) === id))?.tax_rate ?? 0;
+  const totals = rows
+    .map((row) =>
+      lineAmounts(parseQty(row.qty) ?? 0, parseMoney(row.price) ?? 0, rateFor(row.product), taxAdded),
+    )
+    .reduce((sum, line) => ({ total: sum.total + line.total, tax: sum.tax + line.tax }), { total: 0, tax: 0 });
   const change = (key: number, values: Partial<Row>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...values } : row)));
 
@@ -117,8 +126,22 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
       {priced && (
         <output className="readout">
           <span>{words.total}</span>
-          <strong>{money(total, currency)}</strong>
+          <strong>{money(totals.total, currency)}</strong>
+          {totals.tax > 0 && <span className="tax">Includes {money(totals.tax, currency)} {tax}</span>}
         </output>
+      )}
+
+      {showTax && (
+        <fieldset className="switch small">
+          <legend className="sr-only">Do your prices include {tax}?</legend>
+          {[false, true].map((added) => (
+            <label key={String(added)}>
+              <input type="radio" name="tax_added" value={added ? "1" : "0"} checked={taxAdded === added}
+                onChange={() => setTaxAdded(added)} />
+              <span>{added ? `Add ${tax} on top` : `Price includes ${tax}`}</span>
+            </label>
+          ))}
+        </fieldset>
       )}
 
       <div className="code-row">
@@ -161,7 +184,7 @@ export function LogForm({ products, people, currency, today, kinds, preset, bill
             </label>
             {priced && (
               <label>
-                Price each
+                Price each{showTax && taxAdded && ` before ${tax}`}
                 <input name="price" inputMode="decimal" autoComplete="off" required value={row.price}
                   onChange={(event) => change(row.key, { price: event.target.value })} />
               </label>

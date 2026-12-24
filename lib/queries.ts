@@ -56,7 +56,7 @@ export type BillFilter = {
 
 export async function listBills(shop: number, filter: BillFilter, limit: number, offset = 0) {
   const bills = await all<Omit<Bill, "lines">>(
-    `SELECT b.id, b.kind, b.number, b.date, b.note, b.total, b.paid, b.party_id,
+    `SELECT b.id, b.kind, b.number, b.date, b.note, b.tax_added, b.total, b.paid, b.party_id,
        COALESCE(p.name, '') AS party, COALESCE(p.phone, '') AS party_phone,
        COALESCE(u.name, '') AS created_by
      FROM bills b LEFT JOIN parties p ON p.id = b.party_id LEFT JOIN users u ON u.id = b.created_by

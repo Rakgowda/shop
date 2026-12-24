@@ -4,6 +4,7 @@ import {
   bucketOf,
   bucketsBetween,
   isDate,
+  lineAmounts,
   lineTotal,
   moneyInput,
   monthStart,
@@ -58,4 +59,10 @@ test("groups dates into Monday weeks and months", () => {
     "2026-01-01",
     "2026-02-01",
   ]);
+});
+
+test("tax can be inside the price or added on top", () => {
+  assert.deepEqual(lineAmounts(1000, 10000, 1800, false), { total: 10000, tax: 1525 });
+  assert.deepEqual(lineAmounts(1000, 10000, 1800, true), { total: 11800, tax: 1800 });
+  assert.deepEqual(lineAmounts(1000, 10000, 0, true), { total: 10000, tax: 0 });
 });

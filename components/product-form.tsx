@@ -83,10 +83,10 @@ export function ProductForm({ product }: { product?: Product }) {
           <input name="sku" maxLength={60} defaultValue={product?.sku} />
         </label>
         <label>
-          Tax % (optional)
+          Tax or GST % (optional)
           <input name="tax_rate" inputMode="decimal"
             defaultValue={product?.tax_rate ? String(product.tax_rate / 100) : ""} />
-          <small>Already included in your prices</small>
+          <small>When you log a sale, choose if your prices include it</small>
         </label>
         <div className="code-row wide">
           <label>

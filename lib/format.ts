@@ -74,6 +74,19 @@ export function displayDate(value: string): string {
 export const taxWithin = (total: number, rate: number) =>
   Math.round((total * rate) / (10_000 + rate));
 
+/**
+ * What one line comes to. `total` always includes tax: `added` says whether the
+ * price was typed without it, so it goes on top, or already has it inside.
+ */
+export function lineAmounts(qty: number, price: number, rate: number, added: boolean) {
+  const amount = lineTotal(qty, price);
+  if (!added) return { total: amount, tax: taxWithin(amount, rate) };
+  const tax = Math.round((amount * rate) / 10_000);
+  return { total: amount + tax, tax };
+}
+
+export const taxName = (currency: string) => (currency === "INR" ? "GST" : "tax");
+
 export const percent = (rate: number) => `${rate / 100}%`;
 
 export function addDays(date: string, days: number): string {

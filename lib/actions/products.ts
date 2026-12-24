@@ -77,6 +77,7 @@ function logOpeningStock(
     note: "Opening stock",
     party: "",
     paid: "full",
+    taxAdded: false,
     lines: lines.map((line) => ({ ...line, expiry: null })),
   });
 }

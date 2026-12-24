@@ -18,11 +18,11 @@ const FILES: Record<string, (shop: number) => Promise<Rows>> = {
     ]),
   ],
   log: async (shop) => [
-    ["Date", "Type", "Number", "Product", "Quantity", "Unit", "Price each", "Total", "Tax included", "Expiry", "Customer or supplier", "Bill total", "Bill paid at the time", "Logged by", "Note"],
+    ["Date", "Type", "Number", "Product", "Quantity", "Unit", "Price each", "Total", "Tax included", "Price each is before tax", "Expiry", "Customer or supplier", "Bill total", "Bill paid at the time", "Logged by", "Note"],
     ...(await listBills(shop, {}, -1)).flatMap((bill) =>
       bill.lines.map((line) => [
         bill.date, KIND_LABEL[bill.kind], bill.number, line.product, line.qty / 1000, line.unit,
-        cash(line.price), cash(line.total), cash(line.tax), line.expiry ?? "", bill.party,
+        cash(line.price), cash(line.total), cash(line.tax), bill.tax_added ? "Yes" : "No", line.expiry ?? "", bill.party,
         cash(bill.total), cash(bill.paid), bill.created_by, bill.note,
       ]),
     ),

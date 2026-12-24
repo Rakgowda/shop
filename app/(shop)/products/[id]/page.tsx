@@ -7,7 +7,7 @@ import { ProductForm } from "@/components/product-form";
 import { Stock } from "@/components/stock";
 import { removeProduct, restoreProduct } from "@/lib/actions/products";
 import { requireUser } from "@/lib/auth";
-import { money, percent, quantity, today } from "@/lib/format";
+import { money, percent, quantity, taxName, today } from "@/lib/format";
 import { getProduct, listBills, listParties, listProducts } from "@/lib/queries";
 import { forForm, KINDS, STAFF_KINDS } from "@/lib/types";
 
@@ -45,7 +45,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         </div>
         <div>
           <span className="tag"><strong>{cash(product.sell_price)}</strong> / {product.unit}</span>
-          {product.tax_rate > 0 && <p className="product-meta">Includes {percent(product.tax_rate)} tax</p>}
+          {product.tax_rate > 0 && <p className="product-meta">{percent(product.tax_rate)} {taxName(user.currency)}</p>}
         </div>
       </div>
       <div className="split">

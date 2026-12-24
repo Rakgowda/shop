@@ -141,4 +141,8 @@ export const MIGRATIONS: string[][] = [
     "CREATE INDEX payments_party ON payments (party_id)",
     "CREATE INDEX expenses_shop_date ON expenses (shop_id, date)",
   ],
+  [
+    // 1 when line prices were typed without tax. Totals include tax either way.
+    "ALTER TABLE bills ADD COLUMN tax_added INTEGER NOT NULL DEFAULT 0",
+  ],
 ];

@@ -55,7 +55,7 @@ export type Product = {
 /** What the log form needs. Buy prices are left out for staff. */
 export type FormProduct = Pick<
   Product,
-  "id" | "name" | "sku" | "barcode" | "unit" | "sell_price" | "stock"
+  "id" | "name" | "sku" | "barcode" | "unit" | "sell_price" | "tax_rate" | "stock"
 > & { buy_price: number | null };
 
 export type Line = {
@@ -78,6 +78,8 @@ export type Bill = {
   number: number;
   date: string;
   note: string;
+  /** 1 when line prices don't include tax. `total` always does. */
+  tax_added: number;
   total: number;
   paid: number;
   party_id: number | null;
@@ -104,6 +106,7 @@ export function forForm(products: Product[], user: User): FormProduct[] {
     barcode: p.barcode,
     unit: p.unit,
     sell_price: p.sell_price,
+    tax_rate: p.tax_rate,
     stock: p.stock,
     buy_price: user.role === "owner" ? p.buy_price : null,
   }));

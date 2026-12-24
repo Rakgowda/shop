@@ -4,9 +4,9 @@ import { DeleteButton } from "@/components/delete-button";
 import { PrintButton } from "@/components/print-button";
 import { deleteBill } from "@/lib/actions/bills";
 import { requireUser } from "@/lib/auth";
-import { displayDate, money, percent, quantity } from "@/lib/format";
+import { displayDate, money, percent, quantity, taxName } from "@/lib/format";
 import { listBills } from "@/lib/queries";
-import { taxByRate, whatsAppLink } from "@/lib/receipt";
+import { lineAmount, taxByRate, whatsAppLink } from "@/lib/receipt";
 import { KIND_LABEL, STAFF_KINDS } from "@/lib/types";
 
 export const metadata = { title: "Bill" };
@@ -25,6 +25,12 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
   const cash = (value: number) => money(value, user.currency);
   const priced = bill.kind !== "damage";
   const due = bill.total - bill.paid;
+  const taxes = taxByRate(bill).map(([rate, tax]) => (
+    <tr key={rate}>
+      <th>{!bill.tax_added && "Includes "}{percent(rate)} {taxName(user.currency)}</th>
+      <td>{cash(tax)}</td>
+    </tr>
+  ));
 
   return (
     <>
@@ -69,16 +75,15 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
                     {line.expiry && `, expires ${displayDate(line.expiry)}`}
                   </small>
                 </td>
-                {priced && <td>{cash(line.total)}</td>}
+                {priced && <td>{cash(lineAmount(bill, line))}</td>}
               </tr>
             ))}
           </tbody>
           {priced && (
             <tfoot>
+              {bill.tax_added > 0 && taxes}
               <tr className="total"><th>Total</th><td>{cash(bill.total)}</td></tr>
-              {taxByRate(bill).map(([rate, tax]) => (
-                <tr key={rate}><th>Includes {percent(rate)} tax</th><td>{cash(tax)}</td></tr>
-              ))}
+              {!bill.tax_added && taxes}
               {due > 0 && (
                 <>
                   <tr><th>{bill.kind === "return" ? "Refunded" : "Paid"}</th><td>{cash(bill.paid)}</td></tr>
