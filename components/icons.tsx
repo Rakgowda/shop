@@ -9,11 +9,14 @@ const PATHS = {
   reports: "M4 20h16M7 20v-7M12 20V5M17 20V10",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 100-4 2 2 0 000 4zM9 19a2 2 0 100-4 2 2 0 000 4z",
   more: "M4 7h16M4 12h16M4 17h16",
+  done: "M4 12.5l5 5L20 6.5",
+  alert: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.5v5.5M12 16.2v.3",
+  close: "M6 6l12 12M18 6L6 18",
   scan: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8",
 };
 export type IconName = keyof typeof PATHS;
 
-/** Always sits beside a written label, so it's hidden from screen readers. */
+/** Always sits with a written or spoken label, so it's hidden from screen readers. */
 export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>

@@ -7,6 +7,7 @@ import { bagsQty, MAX_BAGS, packBags } from "../bags";
 import { requireOwner, requireUser } from "../auth";
 import { removeBill, saveBill, type BillInput } from "../bills";
 import { all, Problem, write } from "../db";
+import { flash } from "../flash";
 import { attempt, readDate, readMethod, readTaxNumber, text } from "../forms";
 import { isDate, lineTotal, parseMoney, parseQty } from "../format";
 import { isGst, stateName, stateOf } from "../india";
@@ -104,6 +105,7 @@ export async function updateBill(form: FormData): Promise<Result> {
   });
   if (result.error) return result;
   revalidatePath("/", "layout");
+  await flash("Changes saved.");
   redirect(`/bills/${id}`);
 }
 
@@ -116,5 +118,6 @@ export async function deleteBill(id: number): Promise<Result> {
   });
   if (result.error) return result;
   revalidatePath("/", "layout");
+  await flash("Entry deleted.");
   redirect("/log");
 }

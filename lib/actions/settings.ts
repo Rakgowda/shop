@@ -53,7 +53,7 @@ export async function setManager(manager: boolean, id: number): Promise<Result> 
   const user = await requireOwner();
   await run("UPDATE users SET manager = ? WHERE id = ? AND owner_id = ?", [manager === true ? 1 : 0, Number(id), user.shop_id]);
   revalidatePath("/settings");
-  return {};
+  return { message: manager === true ? "They're now a manager." : "They're no longer a manager." };
 }
 
 export async function removeStaff(id: number): Promise<Result> {
@@ -69,5 +69,5 @@ export async function removeStaff(id: number): Promise<Result> {
     ]);
   });
   revalidatePath("/settings");
-  return {};
+  return { message: "Staff member removed." };
 }

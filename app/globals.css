@@ -88,6 +88,15 @@ a:has(> .waiting) { opacity: 0.55; }
 .loader > span { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 1.1rem 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 999px; background: var(--counter); box-shadow: 0 0.25rem 1rem rgb(23 56 63 / 0.18); font-weight: 600; }
 .quiet, .delete { min-height: 2.75rem; padding: 0.25rem 0; border-color: transparent; background: none; font-weight: 500; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 0.2em; }
 .quiet:hover, .delete:hover { border-color: transparent; text-decoration-color: currentColor; }
+.toaster { position: fixed; z-index: 5; inset: calc(0.75rem + env(safe-area-inset-top)) 0.75rem auto; display: grid; justify-items: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 30rem; padding: 0.25rem 0.25rem 0.25rem 1rem; border-radius: 12px; background: var(--sell); color: #fff; box-shadow: 0 0.5rem 1.5rem rgb(23 56 63 / 0.3); animation: drop-in 0.18s ease-out; }
+.toast.error { background: var(--alert); }
+.toast p { flex: 1; min-width: 0; margin: 0; padding-block: 0.6rem; font-weight: 600; overflow-wrap: anywhere; }
+.toast a { flex: none; padding-block: 0.6rem; color: inherit; font-weight: 600; text-decoration-color: currentColor; }
+.toast .icon { flex: none; }
+.toast button { flex: none; display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; }
+.toast :focus-visible { outline-color: #fff; }
+@keyframes drop-in { from { translate: 0 -0.75rem; opacity: 0; } }
 .delete, .danger { color: var(--alert); }
 .stack { display: grid; gap: 1rem; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
@@ -410,7 +419,7 @@ tbody th { min-width: 6.5rem; }
   button:disabled::after, .loader > span::before { animation-duration: 3s, 0s; }
 }
 @media print {
-  .bar, .loader, .no-print { display: none; }
+  .bar, .loader, .toaster, .no-print { display: none; }
   body { background: #fff; }
   .frame { display: block; }
   .page, .receipt { padding: 0; max-width: none; }

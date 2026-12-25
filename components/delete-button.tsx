@@ -2,6 +2,8 @@
 
 import { useTransition } from "react";
 import type { Result } from "@/lib/types";
+import { clearToast, showToast } from "./toast";
+import { runAction } from "./use-submit";
 
 type Props = {
   id: number;
@@ -22,9 +24,9 @@ export function DeleteButton({ id, action, confirmText, label, className = "dele
       disabled={pending}
       onClick={() => {
         if (!confirm(confirmText)) return;
+        clearToast();
         start(async () => {
-          const result = await action(id);
-          if (result?.error) alert(result.error);
+          showToast(await runAction(() => action(id)));
         });
       }}
     >

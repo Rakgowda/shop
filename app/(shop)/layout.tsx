@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import { Loader } from "@/components/loader";
 import { Nav } from "@/components/nav";
+import { Toaster } from "@/components/toast";
 import { signOut } from "@/lib/actions/account";
 import { requireUser } from "@/lib/auth";
 
@@ -14,6 +15,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <form action={signOut}><button>Sign out</button></form>
       </header>
       <Loader />
+      <Toaster />
       <main className="page">{children}</main>
     </div>
   );

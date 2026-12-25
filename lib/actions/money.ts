@@ -43,7 +43,7 @@ export async function deletePayment(id: number): Promise<Result> {
     [Number(id), user.shop_id],
   );
   revalidatePath("/", "layout");
-  return {};
+  return { message: "Payment deleted." };
 }
 
 export async function updateParty(form: FormData): Promise<Result> {
@@ -79,7 +79,7 @@ export async function deleteExpense(id: number): Promise<Result> {
   const user = await requireOwner();
   await run("DELETE FROM expenses WHERE id = ? AND shop_id = ?", [Number(id), user.shop_id]);
   revalidatePath("/", "layout");
-  return {};
+  return { message: "Expense deleted." };
 }
 
 export async function saveClosing(form: FormData): Promise<Result> {
@@ -110,5 +110,5 @@ export async function deleteClosing(id: number): Promise<Result> {
   const user = await requireOwner();
   await run("DELETE FROM closings WHERE id = ? AND shop_id = ?", [Number(id), user.shop_id]);
   revalidatePath("/", "layout");
-  return {};
+  return { message: "Closing deleted." };
 }

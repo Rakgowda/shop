@@ -10,6 +10,7 @@ import { money, moneyInput, parseMoney } from "@/lib/format";
 import { isGst } from "@/lib/india";
 import { METHODS, methodName, type Party, type Result, type User } from "@/lib/types";
 import { Feedback } from "./feedback";
+import { clearToast, showToast } from "./toast";
 import { useSubmit } from "./use-submit";
 
 const clear = (form: HTMLFormElement) => form.reset();
@@ -219,20 +220,21 @@ export function RestoreForm() {
       const form = event.currentTarget;
       const file = new FormData(form).get("backup");
       if (!confirm("Replace everything in this shop with the backup? Anything logged since the backup was made will be lost.")) return;
+      clearToast();
       setPending(true);
       try {
         const response = await fetch("/backup", { method: "POST", body: file });
-        setResult(
+        setResult(showToast(
           response.headers.get("content-type")?.includes("json")
             ? await response.json()
             : { error: "The backup couldn't be uploaded. Your host may limit file sizes: try one without photos." },
-        );
+        ));
         if (response.ok) {
           form.reset();
           router.refresh();
         }
       } catch {
-        setResult({ error: "The upload was interrupted. Check your connection, then check your records before trying again." });
+        setResult(showToast({ error: "The upload was interrupted. Check your connection, then check your records before trying again." }));
       }
       setPending(false);
     }}>

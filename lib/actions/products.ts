@@ -7,6 +7,7 @@ import { requireManager, requireOwner } from "../auth";
 import { saveBill } from "../bills";
 import { parseCsv } from "../csv";
 import { all, Problem, run, write } from "../db";
+import { flash } from "../flash";
 import { attempt, text } from "../forms";
 import { moneyInput, parseMoney, parseQty, parseScaled, qtyInput, today } from "../format";
 import type { Product, Result, User } from "../types";
@@ -133,6 +134,7 @@ export async function createProduct(form: FormData): Promise<Result> {
   });
   if (result.error) return result;
   revalidatePath("/", "layout");
+  await flash("Product added.");
   redirect(`/products/${id}`);
 }
 
@@ -173,6 +175,7 @@ export async function removeProduct(id: number): Promise<Result> {
     ]);
   });
   revalidatePath("/", "layout");
+  await flash("Product removed.");
   redirect("/products");
 }
 
@@ -182,6 +185,7 @@ export async function restoreProduct(form: FormData) {
     Number(form.get("id")),
     user.shop_id,
   ]);
+  await flash("Product restored.");
   revalidatePath("/", "layout");
 }
 
