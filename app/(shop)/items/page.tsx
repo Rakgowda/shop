@@ -4,24 +4,12 @@ import { Periods } from "@/components/periods";
 import { requireOwner } from "@/lib/auth";
 import { countBags } from "@/lib/bags";
 import { displayDate, money, quantity, taxName, today } from "@/lib/format";
-import { listItems, readItemFilter, type Item } from "@/lib/items";
+import { byUnit, listItems, readItemFilter } from "@/lib/items";
 import { listProducts } from "@/lib/queries";
 
 export const metadata = { title: "Items" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-/** Adds up each unit separately: kilos and pieces don't mix. */
-function byUnit(items: Item[], key: "bought" | "sold" | "damaged") {
-  const units = new Map<string, { unit: string; qty: number }>();
-  for (const item of items) {
-    const name = item.unit.toLowerCase();
-    const sum = units.get(name) ?? { unit: item.unit, qty: 0 };
-    sum.qty += item[key];
-    units.set(name, sum);
-  }
-  return [...units.values()].filter(({ qty }) => qty);
-}
 
 export default async function Items({ searchParams }: Props) {
   const user = await requireOwner();
@@ -107,7 +95,7 @@ export default async function Items({ searchParams }: Props) {
                       <td data-label="Sold">{amount(item.sold, item.unit, item.bags_sold)}</td>
                       <td>{item.earned ? cash(item.earned) : "–"}</td>
                       {damage && <td data-label="Damaged" className={item.damaged ? undefined : "none"}>{amount(item.damaged, item.unit, 0)}</td>}
-                      <td data-label="In stock">{quantity(item.stock)} {item.unit}</td>
+                      <td data-label="In stock" className="corner">{quantity(item.stock)} {item.unit}</td>
                     </tr>
                   ))}
                   <tr className="sum">

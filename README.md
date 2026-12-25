@@ -41,7 +41,7 @@ If the username or password has special characters, URL-encode them (`@` becomes
 - UPI codes that fill in the exact amount (add your UPI ID in Settings)
 - Daily cash closing, to compare the drawer with the log
 - Backup and restore in one file
-- Reports, expenses, expiry dates, low stock warnings, product photos
+- Reports by day, week, month and product, expenses, expiry dates, low stock warnings, product photos
 - Find products with a barcode scanner or the phone camera (the camera needs https, or localhost)
 - Import products from CSV, and export everything to CSV
 - Staff accounts that can log sales and returns but not see buy prices or profit

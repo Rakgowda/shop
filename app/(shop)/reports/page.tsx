@@ -4,6 +4,7 @@ import { SalesChart } from "@/components/sales-chart";
 import { requireOwner } from "@/lib/auth";
 import { addDays, bucketsBetween, displayDate, GROUPS, isDate, money, monthStart, quantity, today, type Group } from "@/lib/format";
 import { isGst } from "@/lib/india";
+import { byUnit } from "@/lib/items";
 import { listProducts, report } from "@/lib/queries";
 
 export const metadata = { title: "Reports" };
@@ -35,7 +36,11 @@ export default async function Reports({ searchParams }: Props) {
     group === "month"
       ? displayDate(bucket).replace(/^\d+ /, "")
       : group === "week" ? `Week of ${displayDate(bucket)}` : displayDate(bucket);
-  const best = products.filter((p) => p.sold > 0).sort((a, b) => b.earned - a.earned).slice(0, 10);
+  const byProduct = products.sort((a, b) => b.earned - a.earned || b.spent - a.spent || a.name.localeCompare(b.name));
+  const damaged = products.some((p) => p.damaged);
+  const amount = (qty: number, unit: string) => (qty ? `${quantity(qty)} ${unit}` : "–");
+  const units = (key: "bought" | "sold" | "damaged") =>
+    byUnit(products, key).map(({ unit, qty }) => <div key={unit}>{quantity(qty)} {unit}</div>);
   const sold = new Set(products.filter((p) => p.sold > 0).map((p) => p.id));
   const still = stocked.filter((p) => p.stock > 0 && !sold.has(p.id));
   const active = series.filter((row) => row.earned || row.spent || row.expenses || row.profit);
@@ -91,58 +96,77 @@ export default async function Reports({ searchParams }: Props) {
       <section>
         <h2>Sales by {NAMES[group].toLowerCase()}</h2>
         {active.length ? (
-          <>
-            <SalesChart currency={user.currency}
-              bars={series.map((row) => ({ label: label(row.bucket), value: row.earned }))} />
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>{NAMES[group]}</th><th>Sold</th><th>Bought</th><th>Expenses</th><th>Profit</th></tr></thead>
-                <tbody>
-                  {active.map((row) => (
-                    <tr key={row.bucket}>
-                      <th>{label(row.bucket)}</th>
-                      <td>{cash(row.earned)}</td><td>{cash(row.spent)}</td>
-                      <td>{cash(row.expenses)}</td><td>{cash(row.profit)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+          <SalesChart currency={user.currency}
+            bars={series.map((row) => ({ label: label(row.bucket), value: row.earned }))} />
         ) : <p>Nothing was logged in this period.</p>}
       </section>
 
-      <div className="halves">
+      {byProduct.length > 0 && (
         <section>
-          <h2>Best sellers</h2>
-          {best.length ? (
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Product</th><th>Quantity</th><th>Sold</th><th>Profit</th></tr></thead>
-                <tbody>
-                  {best.map((p) => (
-                    <tr key={p.id}>
-                      <th><Link href={`/products/${p.id}`}>{p.name}</Link></th>
-                      <td>{quantity(p.sold)} {p.unit}</td><td>{cash(p.earned)}</td><td>{cash(p.profit)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p>No sales in this period.</p>}
-          <p><Link href={`/items?from=${from}&to=${to}`}>See every item bought and sold</Link></p>
+          <h2>By product</h2>
+          <div className="table-wrap items">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th><th>Bought</th><th>Bought for</th><th>Sold</th><th>Sold for</th>
+                  {damaged && <th>Damaged</th>}<th>Profit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byProduct.map((p) => (
+                  <tr key={p.id}>
+                    <th><Link href={`/products/${p.id}`}>{p.name}</Link></th>
+                    <td data-label="Bought">{amount(p.bought, p.unit)}</td><td>{p.spent ? cash(p.spent) : "–"}</td>
+                    <td data-label="Sold">{amount(p.sold, p.unit)}</td><td>{p.earned ? cash(p.earned) : "–"}</td>
+                    {damaged && <td data-label="Damaged" className={p.damaged ? undefined : "none"}>{amount(p.damaged, p.unit)}</td>}
+                    <td data-label="Profit" className="corner">{cash(p.profit)}</td>
+                  </tr>
+                ))}
+                <tr className="sum">
+                  <th>Total</th>
+                  <td data-label="Bought">{units("bought")}</td><td>{cash(totals.spent)}</td>
+                  <td data-label="Sold">{units("sold")}</td><td>{cash(totals.earned)}</td>
+                  {damaged && <td data-label="Damaged">{units("damaged")}</td>}
+                  <td data-label="Profit" className="corner">{cash(totals.profit + totals.expenses)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p><small>Best sellers come first. Profit here is after damaged stock but before expenses.</small></p>
+          <p><Link href={`/items?from=${from}&to=${to}`}>See bags and stock for each item</Link></p>
         </section>
+      )}
+
+      {active.length > 0 && (
         <section>
-          <h2>In stock but not selling</h2>
-          {still.length ? (
-            <ul className="low-list lined">
-              {still.map((p) => (
-                <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><span>{quantity(p.stock)} {p.unit}</span></li>
-              ))}
-            </ul>
-          ) : <p>Everything in stock had at least one sale.</p>}
+          <h2>By {NAMES[group].toLowerCase()}</h2>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>{NAMES[group]}</th><th>Sold</th><th>Bought</th><th>Expenses</th><th>Profit</th></tr></thead>
+              <tbody>
+                {active.map((row) => (
+                  <tr key={row.bucket}>
+                    <th>{label(row.bucket)}</th>
+                    <td>{cash(row.earned)}</td><td>{cash(row.spent)}</td>
+                    <td>{cash(row.expenses)}</td><td>{cash(row.profit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
-      </div>
+      )}
+
+      <section className="narrow">
+        <h2>In stock but not selling</h2>
+        {still.length ? (
+          <ul className="low-list lined">
+            {still.map((p) => (
+              <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><span>{quantity(p.stock)} {p.unit}</span></li>
+            ))}
+          </ul>
+        ) : <p>Everything in stock had at least one sale.</p>}
+      </section>
     </>
   );
 }

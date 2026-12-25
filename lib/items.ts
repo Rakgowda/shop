@@ -38,6 +38,20 @@ export function readItemFilter(get: (name: string) => unknown, today: string): I
 // Weights are stored with one space between them.
 const BAGS = "CASE WHEN l.bags = '' THEN 0 ELSE LENGTH(l.bags) - LENGTH(REPLACE(l.bags, ' ', '')) + 1 END";
 
+/** Adds up each unit separately: kilos and pieces don't mix. */
+export function byUnit<Key extends "bought" | "sold" | "damaged">(
+  items: ({ unit: string } & Record<Key, number>)[], key: Key,
+) {
+  const units = new Map<string, { unit: string; qty: number }>();
+  for (const item of items) {
+    const name = item.unit.toLowerCase();
+    const sum = units.get(name) ?? { unit: item.unit, qty: 0 };
+    sum.qty += item[key];
+    units.set(name, sum);
+  }
+  return [...units.values()].filter(({ qty }) => qty);
+}
+
 /** What was bought and sold of each item in the period. Removed products are included if they had entries. */
 export function listItems(shop: number, { from, to, product, category }: ItemFilter) {
   return all<Item>(

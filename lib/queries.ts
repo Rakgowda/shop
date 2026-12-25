@@ -149,7 +149,10 @@ export async function listExpiring(shop: number, until: string): Promise<Expirin
 
 const ZERO = { earned: 0, spent: 0, expenses: 0, taxCharged: 0, taxPaid: 0, damage: 0, profit: 0 };
 export type Totals = typeof ZERO;
-export type ProductTotals = { id: number; name: string; unit: string; sold: number; earned: number; profit: number };
+export type ProductTotals = {
+  id: number; name: string; unit: string;
+  bought: number; spent: number; sold: number; earned: number; damaged: number; profit: number;
+};
 
 export async function report(shop: number, from: string, to: string, group: Group) {
   const [rows, expenses] = await Promise.all([
@@ -158,6 +161,7 @@ export async function report(shop: number, from: string, to: string, group: Grou
       product_id: number;
       name: string;
       unit: string;
+      bought: number;
       sold: number;
       damaged: number;
       spent: number;
@@ -198,11 +202,15 @@ export async function report(shop: number, from: string, to: string, group: Grou
       profit: margin - damage,
     });
     const product = products.get(row.product_id) ?? {
-      id: row.product_id, name: row.name, unit: row.unit, sold: 0, earned: 0, profit: 0,
+      id: row.product_id, name: row.name, unit: row.unit,
+      bought: 0, spent: 0, sold: 0, earned: 0, damaged: 0, profit: 0,
     };
+    product.bought += row.bought;
+    product.spent += row.spent;
     product.sold += row.sold;
     product.earned += row.earned;
-    product.profit += margin;
+    product.damaged += row.damaged;
+    product.profit += margin - damage;
     products.set(row.product_id, product);
   }
   for (const { date, amount } of expenses) add(date, { expenses: amount, profit: -amount });

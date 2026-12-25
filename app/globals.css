@@ -351,9 +351,9 @@ tbody th { min-width: 6.5rem; }
   .items td[data-label]::before { content: attr(data-label); min-width: 4.5rem; color: var(--muted); font-weight: 400; }
   .items td:not([data-label]) { text-align: right; }
   .items td:empty, .items td[data-label].none { display: none; }
-  .items .sum th { grid-column: 1 / -1; }
-  .items td[data-label="In stock"] { grid-area: 1 / 2; }
-  .items td[data-label="In stock"]::before { min-width: 0; }
+  .items .sum:not(:has(.corner)) th { grid-column: 1 / -1; }
+  .items .corner { grid-area: 1 / 2; }
+  .items .corner[data-label]::before { min-width: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] { animation: rise 0.18s ease-out; }
