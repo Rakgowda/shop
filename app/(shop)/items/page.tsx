@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
-import { Periods } from "@/components/periods";
+import { Filters } from "@/components/more";
+import { isPeriod, Periods } from "@/components/periods";
 import { requireOwner } from "@/lib/auth";
 import { countBags } from "@/lib/bags";
 import { displayDate, money, quantity, taxName, today } from "@/lib/format";
@@ -50,29 +51,31 @@ export default async function Items({ searchParams }: Props) {
     <>
       <h1>Items bought and sold</h1>
       <Periods today={date} from={from} to={to} href={(start, end) => `/items?${address(start, end)}`} />
-      <Form key={String(address(from, to))} action="/items" className="filters">
-        <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
-        <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
-        <label>
-          Product
-          <select name="product" defaultValue={product ?? ""}>
-            <option value="">All products</option>
-            {current.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            {removed.map((p) => <option key={p.id} value={p.id}>{p.name} (removed)</option>)}
-          </select>
-        </label>
-        {categories.length > 0 && (
+      <Filters key={String(address(from, to))} open={Boolean(product || category || !isPeriod(date, from, to))}>
+        <Form action="/items" className="filters">
+          <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
+          <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
           <label>
-            Category
-            <select name="category" defaultValue={categories.find((c) => c.toLowerCase() === category.toLowerCase()) ?? ""}>
-              <option value="">All categories</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            Product
+            <select name="product" defaultValue={product ?? ""}>
+              <option value="">All products</option>
+              {current.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {removed.map((p) => <option key={p.id} value={p.id}>{p.name} (removed)</option>)}
             </select>
           </label>
-        )}
-        <button>Show</button>
-        {(product || category) && <Link href={`/items?from=${from}&to=${to}`}>All items</Link>}
-      </Form>
+          {categories.length > 0 && (
+            <label>
+              Category
+              <select name="category" defaultValue={categories.find((c) => c.toLowerCase() === category.toLowerCase()) ?? ""}>
+                <option value="">All categories</option>
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          )}
+          <button>Show</button>
+          {(product || category) && <Link href={`/items?from=${from}&to=${to}`}>All items</Link>}
+        </Form>
+      </Filters>
 
       <section>
         <h2>{from === to ? displayDate(from) : `${displayDate(from)} to ${displayDate(to)}`}</h2>

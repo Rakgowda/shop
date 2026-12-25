@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 // Lets the bar at the bottom reach past the home indicator on phones.
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#0f3a42" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

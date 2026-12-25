@@ -1,7 +1,8 @@
 import Form from "next/form";
 import Link from "next/link";
 import { BillList } from "@/components/bill-list";
-import { Periods } from "@/components/periods";
+import { Filters } from "@/components/more";
+import { isPeriod, Periods } from "@/components/periods";
 import { requireUser } from "@/lib/auth";
 import { isDate, today } from "@/lib/format";
 import { listBills, listProducts } from "@/lib/queries";
@@ -16,6 +17,7 @@ export default async function Log({ searchParams }: Props) {
   const user = await requireUser();
   const allowed = kindsFor(user);
   const query = await searchParams;
+  const date = today(user.timezone);
   const get = (name: string) => (typeof query[name] === "string" ? query[name] : "");
   const digits = (name: string) => (/^\d{1,9}$/.test(get(name)) ? Number(get(name)) : undefined);
 
@@ -43,29 +45,31 @@ export default async function Log({ searchParams }: Props) {
   return (
     <>
       <h1>Log</h1>
-      <Periods today={today(user.timezone)} from={filter.from} to={filter.to} href={(from, to) => link({ from, to })} />
-      <Form key={JSON.stringify({ ...filter, kind })} action="/log" className="filters">
-        <label>
-          Product
-          <select name="product" defaultValue={filter.product ?? ""}>
-            <option value="">All products</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Type
-          <select name="kind" defaultValue={kind ?? ""}>
-            <option value="">Everything</option>
-            {allowed.map((option) => <option key={option} value={option}>{KIND_LABEL[option]}</option>)}
-          </select>
-        </label>
-        <label>From<input type="date" name="from" defaultValue={filter.from} /></label>
-        <label>To<input type="date" name="to" defaultValue={filter.to} /></label>
-        <button>Filter</button>
-        {filtered && <Link href="/log">Clear filters</Link>}
-      </Form>
+      <Periods today={date} from={filter.from} to={filter.to} href={(from, to) => link({ from, to })} />
+      <Filters key={JSON.stringify({ ...filter, kind })} open={Boolean(filter.product || kind || ((filter.from || filter.to) && !isPeriod(date, filter.from, filter.to)))}>
+        <Form action="/log" className="filters">
+          <label>
+            Product
+            <select name="product" defaultValue={filter.product ?? ""}>
+              <option value="">All products</option>
+              {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>
+            Type
+            <select name="kind" defaultValue={kind ?? ""}>
+              <option value="">Everything</option>
+              {allowed.map((option) => <option key={option} value={option}>{KIND_LABEL[option]}</option>)}
+            </select>
+          </label>
+          <label>From<input type="date" name="from" defaultValue={filter.from} /></label>
+          <label>To<input type="date" name="to" defaultValue={filter.to} /></label>
+          <button>Filter</button>
+        </Form>
+      </Filters>
+      {filtered && <p><Link href="/log">Clear filters</Link></p>}
       {bills.length ? (
-        <BillList bills={bills} currency={user.currency} today={today(user.timezone)} />
+        <BillList bills={bills} currency={user.currency} today={date} />
       ) : (
         <p>{filtered || page > 1 ? "No entries match these filters." : "Nothing logged yet. Log your first entry from Home."}</p>
       )}

@@ -218,5 +218,4 @@ export async function report(shop: number, from: string, to: string, group: Grou
   return { totals, series: [...series.values()], products: [...products.values()] };
 }
 
-export const monthRange = (date: string) => ({ from: `${date.slice(0, 7)}-01`, to: date });
 export const soon = (date: string) => addDays(date, 30);

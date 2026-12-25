@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BillList } from "@/components/bill-list";
 import { DeleteButton } from "@/components/delete-button";
+import { Panel } from "@/components/more";
 import { PartyForm, PaymentForm } from "@/components/owner-forms";
 import { UpiCode } from "@/components/qr";
 import { deletePayment } from "@/lib/actions/money";
@@ -39,10 +40,9 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
               <UpiCode payee={payee(user)} amount={party.balance} />
             )}
           </section>
-          <section>
-            <h2>Contact</h2>
+          <Panel title="Contact" about={party.phone || "Phone and tax number"}>
             <PartyForm party={party} currency={user.currency} />
-          </section>
+          </Panel>
         </div>
         <div>
           <section>

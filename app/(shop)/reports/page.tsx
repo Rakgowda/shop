@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { Filters, Panel } from "@/components/more";
 import { SalesChart } from "@/components/sales-chart";
 import { requireOwner } from "@/lib/auth";
 import { addDays, bucketsBetween, displayDate, GROUPS, isDate, money, monthStart, quantity, today, type Group } from "@/lib/format";
@@ -64,17 +65,19 @@ export default async function Reports({ searchParams }: Props) {
             aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
         ))}
       </p>
-      <Form key={`${from}${to}${group}`} action="/reports" className="filters">
-        <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
-        <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
-        <label>
-          Group by
-          <select name="group" defaultValue={group}>
-            {GROUPS.map((option) => <option key={option} value={option}>{NAMES[option]}</option>)}
-          </select>
-        </label>
-        <button>Show</button>
-      </Form>
+      <Filters key={`${from}${to}${group}`} open={!presets.some(([, start, end, by]) => start === from && end === to && by === group)}>
+        <Form action="/reports" className="filters">
+          <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
+          <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
+          <label>
+            Group by
+            <select name="group" defaultValue={group}>
+              {GROUPS.map((option) => <option key={option} value={option}>{NAMES[option]}</option>)}
+            </select>
+          </label>
+          <button>Show</button>
+        </Form>
+      </Filters>
 
       <section>
         <dl className="figures">
@@ -138,8 +141,7 @@ export default async function Reports({ searchParams }: Props) {
       )}
 
       {active.length > 0 && (
-        <section>
-          <h2>By {NAMES[group].toLowerCase()}</h2>
+        <Panel title={`By ${NAMES[group].toLowerCase()}`} about="Sold, bought, expenses and profit">
           <div className="table-wrap">
             <table>
               <thead><tr><th>{NAMES[group]}</th><th>Sold</th><th>Bought</th><th>Expenses</th><th>Profit</th></tr></thead>
@@ -154,19 +156,18 @@ export default async function Reports({ searchParams }: Props) {
               </tbody>
             </table>
           </div>
-        </section>
+        </Panel>
       )}
 
-      <section className="narrow">
-        <h2>In stock but not selling</h2>
-        {still.length ? (
-          <ul className="low-list lined">
+      {still.length > 0 && (
+        <Panel title="In stock but not selling" about={`${still.length} ${still.length === 1 ? "product" : "products"}`}>
+          <ul className="low-list">
             {still.map((p) => (
               <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><span>{quantity(p.stock)} {p.unit}</span></li>
             ))}
           </ul>
-        ) : <p>Everything in stock had at least one sale.</p>}
-      </section>
+        </Panel>
+      )}
     </>
   );
 }

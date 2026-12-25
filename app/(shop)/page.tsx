@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { BillList } from "@/components/bill-list";
 import { LogForm } from "@/components/log-form";
+import { ShortList } from "@/components/more";
 import { Stock } from "@/components/stock";
 import { requireUser } from "@/lib/auth";
 import { displayDate, money, quantity, today } from "@/lib/format";
-import { listBills, listExpiring, listParties, listProducts, monthRange, report, soon } from "@/lib/queries";
+import { listBills, listExpiring, listParties, listProducts, report, soon } from "@/lib/queries";
 import { canManage, forForm, forPeople, kindsFor, payee } from "@/lib/types";
 
 export default async function Home() {
@@ -13,13 +14,11 @@ export default async function Home() {
   const manages = canManage(user);
   const kinds = kindsFor(user);
   const date = today(user.timezone);
-  const { from, to } = monthRange(date);
-  const [products, bills, parties, expiring, month, day] = await Promise.all([
+  const [products, bills, parties, expiring, day] = await Promise.all([
     listProducts(user.shop_id),
-    listBills(user.shop_id, { kinds }, 8),
+    listBills(user.shop_id, { kinds }, 6),
     listParties(user.shop_id),
     listExpiring(user.shop_id, soon(date)),
-    owner ? report(user.shop_id, from, to, "month") : null,
     owner ? report(user.shop_id, date, date, "day") : null,
   ]);
 
@@ -31,7 +30,7 @@ export default async function Home() {
         {manages && (
           <p className="actions">
             <Link href="/products/new" className="button primary">Add product</Link>
-            {owner && <Link href="/settings#import" className="button">Import a list</Link>}
+            {owner && <Link href="/settings?open=import#import" className="button">Import a list</Link>}
           </p>
         )}
       </div>
@@ -48,24 +47,19 @@ export default async function Home() {
           today={date} kinds={kinds} recent={recent} />
       </section>
       <div>
-        {month && day && (
+        {day && (
           <section>
-            <div className="heading"><h2>How it&apos;s going</h2><Link href="/reports">See reports</Link></div>
-            <table className="summary">
-              <thead><tr><th><span className="sr-only">Amount</span></th><th>Today</th><th>This month</th></tr></thead>
-              <tbody>
-                <tr><th>Sold</th><td>{cash(day.totals.earned)}</td><td>{cash(month.totals.earned)}</td></tr>
-                <tr><th>Bought</th><td>{cash(day.totals.spent)}</td><td>{cash(month.totals.spent)}</td></tr>
-                <tr><th>Expenses</th><td>{cash(day.totals.expenses)}</td><td>{cash(month.totals.expenses)}</td></tr>
-                <tr className="sum"><th>Profit</th><td>{cash(day.totals.profit)}</td><td>{cash(month.totals.profit)}</td></tr>
-              </tbody>
-            </table>
+            <div className="heading"><h2>Today</h2><Link href="/reports">See reports</Link></div>
+            <dl className="figures">
+              <div><dt>Sold</dt><dd>{cash(day.totals.earned)}</dd></div>
+              <div><dt>Profit</dt><dd>{cash(day.totals.profit)}</dd></div>
+            </dl>
           </section>
         )}
         {expiring.length > 0 && (
           <section>
             <h2>Expiring soon</h2>
-            <ul className="low-list">
+            <ShortList>
               {expiring.map((batch, index) => (
                 <li key={index}>
                   <Link href={`/products/${batch.product_id}`}>{batch.name}</Link>
@@ -74,17 +68,17 @@ export default async function Home() {
                   </span>
                 </li>
               ))}
-            </ul>
+            </ShortList>
           </section>
         )}
         {low.length > 0 && (
           <section>
             <h2>Restock soon</h2>
-            <ul className="low-list">
+            <ShortList>
               {low.map((p) => (
                 <li key={p.id}><Link href={`/products/${p.id}`}>{p.name}</Link><Stock product={p} /></li>
               ))}
-            </ul>
+            </ShortList>
           </section>
         )}
         <section>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { logBill, updateBill } from "@/lib/actions/bills";
 import { billAmounts, lineNet, parseDiscount } from "@/lib/amounts";
 import { unpackBags } from "@/lib/bags";
-import { lineTotal, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
+import { displayDate, isDate, lineTotal, money, moneyInput, parseMoney, parseQty, qtyInput, quantity, taxName } from "@/lib/format";
 import { isGst, STATES, stateName, stateOf } from "@/lib/india";
 import { METHODS, methodName, type Bill, type FormProduct, type Kind, type Person } from "@/lib/types";
 import { BagCounter, bagsTotal } from "./bags";
@@ -21,6 +21,8 @@ type Row = {
   fresh: boolean;
   /** Being swapped for another product. Also shown when there is none yet. */
   changing: boolean;
+  /** Showing the less used buttons. */
+  more: boolean;
   /** Rarely used boxes this item has open. */
   shown: ("discount" | "expiry")[];
 };
@@ -39,7 +41,6 @@ const qtyText = (row: Row) => {
   const total = bagsTotal(row);
   return total ? qtyInput(total) : "";
 };
-type Payment = "full" | "later" | "part";
 type Props = {
   products: FormProduct[];
   people: Person[];
@@ -56,9 +57,9 @@ type Props = {
 };
 
 const TEXT = {
-  sell: { tab: "Sell", total: "Money in", person: "Customer", part: "Only part is paid now", later: "Pay later", submit: "Log sale" },
-  buy: { tab: "Buy", total: "Money out", person: "Supplier", part: "Only part is paid now", later: "Pay later", submit: "Log purchase" },
-  return: { tab: "Return", total: "Refund", person: "Customer", part: "Only part is refunded now", later: "Take off what they owe", submit: "Log return" },
+  sell: { tab: "Sell", total: "Money in", person: "Customer", part: "Paid now", later: "Pay later", submit: "Log sale" },
+  buy: { tab: "Buy", total: "Money out", person: "Supplier", part: "Paid now", later: "Pay later", submit: "Log purchase" },
+  return: { tab: "Return", total: "Refund", person: "Customer", part: "Refunded now", later: "Take off what they owe", submit: "Log return" },
   damage: { tab: "Damaged", total: "Taken out of stock", person: "", part: "", later: "", submit: "Log damaged" },
 } satisfies Record<Kind, object>;
 
@@ -79,7 +80,7 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
   };
   const newRow = (kind: Kind, product = "", qty = ""): Row => ({
     key: nextKey.current++, product, qty, price: priceFor(product, kind), discount: "", expiry: "",
-    weighing: false, bags: [], tare: "", fresh: false, changing: false, shown: [],
+    weighing: false, bags: [], tare: "", fresh: false, changing: false, more: false, shown: [],
   });
   const firstRows = (kind: Kind): Row[] => (preset ? [{ ...newRow(kind, String(preset)), key: 0 }] : []);
 
@@ -98,13 +99,12 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
           tare: line.bag_tare ? qtyInput(line.bag_tare) : "",
           fresh: false,
           changing: false,
+          more: false,
           shown: [...(line.discount ? ["discount" as const] : []), ...(line.expiry ? ["expiry" as const] : [])],
         }))
       : firstRows(kinds[0]),
   );
-  const [payment, setPayment] = useState<Payment>(
-    !bill || bill.paid === bill.total ? "full" : bill.paid === 0 ? "later" : "part",
-  );
+  const [later, setLater] = useState(Boolean(bill && bill.paid !== bill.total));
   const [paidNow, setPaidNow] = useState(
     bill && bill.paid > 0 && bill.paid < bill.total ? moneyInput(bill.paid) : "",
   );
@@ -118,6 +118,7 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
   const [taxAdded, setTaxAdded] = useState(Boolean(bill?.tax_added));
   const [party, setParty] = useState(bill?.party ?? "");
   const [note, setNote] = useState(bill?.note ?? "");
+  const [date, setDate] = useState(bill?.date ?? today);
   const draftKey = `weighing-${userId}-${preset ?? ""}`;
   const [recovered, setRecovered] = useState(false);
   const [draftRead, setDraftRead] = useState(false);
@@ -126,7 +127,7 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
     storeDraft(draftKey, null);
     setRecovered(false);
     setRows(firstRows(kind));
-    setPayment("full");
+    setLater(false);
     setPaidNow("");
     setBillDiscount("");
     choosePerson("");
@@ -162,11 +163,14 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
   const words = TEXT[kind];
   const priced = kind !== "damage";
   const tax = taxName(currency);
-  const showTax = priced && (taxAdded || products.some((p) => p.tax_rate > 0));
   // An edited bill keeps the tax rate it was made with, as the server does.
   const rateFor = (id: string) =>
     (bill?.lines.findLast((line) => String(line.product_id) === id) ??
       products.find((p) => String(p.id) === id))?.tax_rate ?? 0;
+  const showTax = priced && (taxAdded || rows.some((row) => rateFor(row.product) > 0));
+  const payment = !later ? "full" : paidNow.trim() ? "part" : "later";
+  // Until there is an item, the only thing to do is find one.
+  const started = rows.length > 0 || Boolean(bill);
   const lines = rows.map((row) => {
     const qty = parseQty(qtyText(row)) ?? 0;
     const price = parseMoney(row.price) ?? 0;
@@ -218,6 +222,14 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
     );
   }
 
+  // Named on the closed box, so a date or discount set earlier can't be missed.
+  const extras = [
+    date !== today && isDate(date) && displayDate(date),
+    note && "note",
+    priced && offBill > 0 && "discount",
+    priced && gstin && "GSTIN",
+    priced && state && stateName(state),
+  ].filter(Boolean).join(", ");
   const show = (row: Row, box: Row["shown"][number]) => change(row.key, { shown: [...row.shown, box] });
   const finder = { products, currency, buying: kind === "buy" };
   const ways = [
@@ -321,13 +333,17 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
                 <button type="button" className="quiet"
                   onClick={() => change(row.key, { weighing: true, tare: tareFor(row.product) })}>Weigh bags one by one</button>
               )}
-              {priced && !row.shown.includes("discount") && (
+              {!row.more && (
+                <button type="button" className="quiet" aria-label={`More for ${product?.name ?? `item ${index + 1}`}`}
+                  onClick={() => change(row.key, { more: true })}>More</button>
+              )}
+              {row.more && priced && !row.shown.includes("discount") && (
                 <button type="button" className="quiet" onClick={() => show(row, "discount")}>Add discount</button>
               )}
-              {kind === "buy" && !row.shown.includes("expiry") && (
+              {row.more && kind === "buy" && !row.shown.includes("expiry") && (
                 <button type="button" className="quiet" onClick={() => show(row, "expiry")}>Add expiry date</button>
               )}
-              {product && !row.changing && (
+              {row.more && product && !row.changing && (
                 <button type="button" className="quiet" onClick={() => change(row.key, { changing: true })}>Change product</button>
               )}
               <button type="button" className="quiet danger" aria-label={`Remove ${product?.name ?? `item ${index + 1}`}`}
@@ -360,110 +376,113 @@ export function LogForm({ products, people, shop, userId, today, kinds, preset, 
         </fieldset>
       )}
 
-      <div className="fields">
-        {priced && (
-          <>
-            <fieldset className="ways wide">
-              <legend>{kind === "return" ? "Refunded by" : "Paid by"}</legend>
-              <input type="hidden" name="payment" value={payment} />
-              <input type="hidden" name="method" value={payment === "later" ? "" : method} />
-              {ways.map(([option, name]) => (
-                <label key={option}>
-                  <input type="radio" name="way" checked={payment !== "later" && method === option}
-                    onChange={() => { setMethod(option); if (payment === "later") setPayment("full"); }} />
-                  <span>{name}</span>
-                </label>
-              ))}
-              <label>
-                <input type="radio" name="way" checked={payment === "later"} onChange={() => setPayment("later")} />
-                <span>{words.later}</span>
-              </label>
-            </fieldset>
-            {payment !== "later" && (
-              <label className="check wide">
-                <input type="checkbox" checked={payment === "part"}
-                  onChange={(event) => setPayment(event.target.checked ? "part" : "full")} />
-                {words.part}
-              </label>
-            )}
-            {payment === "part" && (
-              <label className="wide">
-                Amount now
-                <input name="paid" inputMode="decimal" autoComplete="off" required value={paidNow}
-                  onChange={(event) => setPaidNow(event.target.value)} />
-                {paidNow && totals.total > amountNow && <small>{money(totals.total - amountNow, currency)} left to pay</small>}
-              </label>
-            )}
-            <label>
-              {words.person}{payment === "full" && " (optional)"}
-              <input name="party" maxLength={120} list="people" autoComplete="off" value={party}
-                required={payment !== "full"} onChange={(event) => choosePerson(event.target.value)} />
-              <datalist id="people">
-                {people
-                  .filter((person) => person.kind === (kind === "buy" ? "supplier" : "customer"))
-                  .map((person) => <option key={person.name} value={person.name} />)}
-              </datalist>
-            </label>
-          </>
-        )}
-        <label>
-          Date
-          <input name="date" type="date" max={today} required defaultValue={bill?.date ?? today} />
-        </label>
-      </div>
-      <details className="extra" open={bill ? Boolean(bill.note || bill.discount || bill.party_tax_number || bill.state_code) : undefined}>
-        <summary>{!priced ? "Add a note" : gst ? "Note, bill discount and GSTIN" : "Note and bill discount"}</summary>
+      {started && priced && (
         <div className="fields">
-          <label className="wide">
-            Note
-            <input name="note" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
-          </label>
-          {priced && (
-            <>
-            <label className="wide">
-              Discount on the whole bill
-              <input name="bill_discount" autoComplete="off" value={billDiscount}
-                onChange={(event) => setBillDiscount(event.target.value)} />
-              <small>Amount off, or 10%{taxAdded && showTax && `. Comes off before ${tax} is added.`}</small>
+          <fieldset className="ways wide">
+            <legend>{kind === "return" ? "Refunded by" : "Paid by"}</legend>
+            {ways.map(([option, name]) => (
+              <label key={option}>
+                <input type="radio" name="way" checked={!later && method === option}
+                  onChange={() => { setMethod(option); setLater(false); }} />
+                <span>{name}</span>
+              </label>
+            ))}
+            <label>
+              <input type="radio" name="way" checked={later} onChange={() => setLater(true)} />
+              <span>{words.later}</span>
             </label>
-            {gst && (
-              <>
-                <label className="wide">
-                  {words.person} GSTIN
-                  <input name="tax_number" maxLength={20} autoComplete="off" value={gstin}
-                    onChange={(event) => { chooseGstin(event.target.value); setGstinFilled(false); }} />
-                </label>
-                <label className="wide">
-                  {words.person}&apos;s state
-                  <select name="state_code" value={state} onChange={(event) => setState(event.target.value)}>
-                    <option value="">Same as my shop{homeState && ` (${stateName(homeState)})`}</option>
-                    {STATES.filter(([code]) => code !== homeState).map(([code, name]) => (
-                      <option key={code} value={code}>{name}</option>
-                    ))}
-                  </select>
-                  <small>{state ? "Another state: the bill shows IGST" : "Same state: the bill shows CGST and SGST"}</small>
-                </label>
-              </>
-            )}
-            </>
+          </fieldset>
+          <input type="hidden" name="payment" value={payment} />
+          <input type="hidden" name="method" value={payment === "later" ? "" : method} />
+          <label className="wide">
+            {words.person}{!later && " (optional)"}
+            <input name="party" maxLength={120} list="people" autoComplete="off" value={party}
+              required={later} onChange={(event) => choosePerson(event.target.value)} />
+            <datalist id="people">
+              {people
+                .filter((person) => person.kind === (kind === "buy" ? "supplier" : "customer"))
+                .map((person) => <option key={person.name} value={person.name} />)}
+            </datalist>
+          </label>
+          {later && (
+            <label className={payment === "part" ? "" : "wide"}>
+              {words.part} (optional)
+              <input name="paid" inputMode="decimal" autoComplete="off" value={paidNow}
+                onChange={(event) => setPaidNow(event.target.value)} />
+              {payment === "part" && totals.total > amountNow && <small>{money(totals.total - amountNow, currency)} left to pay</small>}
+            </label>
+          )}
+          {payment === "part" && (
+            <label>
+              {words.part} by
+              <select value={method} onChange={(event) => setMethod(event.target.value)}>
+                {ways.map(([option, name]) => <option key={option} value={option}>{name}</option>)}
+              </select>
+            </label>
           )}
         </div>
-      </details>
+      )}
+      {started && (
+        <details className="extra">
+          <summary>More options{extras && <small>{extras}</small>}</summary>
+          <div className="fields">
+            <label className="wide">
+              Date
+              <input name="date" type="date" max={today} value={date} onChange={(event) => setDate(event.target.value)} />
+            </label>
+            <label className="wide">
+              Note
+              <input name="note" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
+            </label>
+            {priced && (
+              <>
+              <label className="wide">
+                Discount on the whole bill
+                <input name="bill_discount" autoComplete="off" value={billDiscount}
+                  onChange={(event) => setBillDiscount(event.target.value)} />
+                <small>Amount off, or 10%{taxAdded && showTax && `. Comes off before ${tax} is added.`}</small>
+              </label>
+              {gst && (
+                <>
+                  <label className="wide">
+                    {words.person} GSTIN
+                    <input name="tax_number" maxLength={20} autoComplete="off" value={gstin}
+                      onChange={(event) => { chooseGstin(event.target.value); setGstinFilled(false); }} />
+                  </label>
+                  <label className="wide">
+                    {words.person}&apos;s state
+                    <select name="state_code" value={state} onChange={(event) => setState(event.target.value)}>
+                      <option value="">Same as my shop{homeState && ` (${stateName(homeState)})`}</option>
+                      {STATES.filter(([code]) => code !== homeState).map(([code, name]) => (
+                        <option key={code} value={code}>{name}</option>
+                      ))}
+                    </select>
+                    <small>{state ? "Another state: the bill shows IGST" : "Same state: the bill shows CGST and SGST"}</small>
+                  </label>
+                </>
+              )}
+              </>
+            )}
+          </div>
+        </details>
+      )}
       {kind === "sell" && method === "online" && shop.upi_id && amountNow > 0 && (
         <UpiCode payee={shop} amount={amountNow} />
       )}
-      <div className="till-foot">
+      <div className={started ? "till-foot" : "till-foot idle"}>
         <Feedback result={result} />
         {result.billId && kind !== "damage" && <Link href={`/bills/${result.billId}`}>Print or share the bill</Link>}
-        <div>
-          <output className="readout">
-            <span>{words.total}</span>
-            {priced && <strong>{money(totals.total, currency)}</strong>}
-            {priced && saved > 0 && <span className="tax">After {money(saved, currency)} discount</span>}
-            {priced && totals.tax > 0 && <span className="tax">Includes {money(totals.tax, currency)} {tax}</span>}
-          </output>
-          <button className="primary" disabled={pending}>{bill ? "Save changes" : words.submit}</button>
-        </div>
+        {started && (
+          <div>
+            <output className="readout">
+              <span>{words.total}</span>
+              {priced && <strong>{money(totals.total, currency)}</strong>}
+              {priced && saved > 0 && <span className="tax">After {money(saved, currency)} discount</span>}
+              {priced && totals.tax > 0 && <span className="tax">Includes {money(totals.tax, currency)} {tax}</span>}
+            </output>
+            <button className="primary" disabled={pending}>{bill ? "Save changes" : words.submit}</button>
+          </div>
+        )}
       </div>
     </form>
   );

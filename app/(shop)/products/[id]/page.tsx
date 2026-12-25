@@ -22,7 +22,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const product = await getProduct(user.shop_id, Number(id));
   if (!product || (product.archived && !owner)) notFound();
   const [bills, products, parties] = await Promise.all([
-    listBills(user.shop_id, { product: product.id, kinds: kindsFor(user) }, 10),
+    listBills(user.shop_id, { product: product.id, kinds: kindsFor(user) }, 6),
     listProducts(user.shop_id),
     listParties(user.shop_id),
   ]);
