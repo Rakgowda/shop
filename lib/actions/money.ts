@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOwner } from "../auth";
+import { requireManager, requireOwner } from "../auth";
 import { Problem, run, write } from "../db";
 import { attempt, isUniqueError, readDate, readMethod, readTaxNumber, text } from "../forms";
-import { money, parseMoney } from "../format";
+import { money, parseMoney, today } from "../format";
 import { closingFor } from "../closing";
 import { getParty } from "../queries";
 import type { Result } from "../types";
@@ -16,7 +16,7 @@ function readAmount(form: FormData): number {
 }
 
 export async function addPayment(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   return attempt(async () => {
     const amount = readAmount(form);
     const date = readDate(form, user);
@@ -47,7 +47,7 @@ export async function deletePayment(id: number): Promise<Result> {
 }
 
 export async function updateParty(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   return attempt(async () => {
     const name = text(form, "name", 120);
     if (!name) throw new Problem("Enter a name.");
@@ -64,7 +64,7 @@ export async function updateParty(form: FormData): Promise<Result> {
 }
 
 export async function addExpense(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   return attempt(async () => {
     const category = text(form, "category", 60);
     if (!category) throw new Problem("Enter what the money was spent on.");
@@ -83,10 +83,12 @@ export async function deleteExpense(id: number): Promise<Result> {
 }
 
 export async function saveClosing(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   return attempt(async () => {
     const date = readDate(form, user);
-    const { previous } = await closingFor(user.shop_id, date);
+    const { current, previous } = await closingFor(user.shop_id, date);
+    if (current && user.role !== "owner" && date !== today(user.timezone))
+      throw new Problem("Only the shop's owner can change an earlier day's closing.");
     const counted = parseMoney(text(form, "counted"));
     const taken = parseMoney(text(form, "taken") || "0");
     const opening = previous ? 0 : parseMoney(text(form, "opening") || "0");

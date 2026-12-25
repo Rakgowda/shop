@@ -1,6 +1,6 @@
 import { DeleteButton } from "@/components/delete-button";
 import { ImportForm, RestoreForm, ShopForm, StaffForm } from "@/components/owner-forms";
-import { removeStaff } from "@/lib/actions/settings";
+import { removeStaff, setManager } from "@/lib/actions/settings";
 import { requireOwner } from "@/lib/auth";
 import { all } from "@/lib/db";
 
@@ -16,8 +16,8 @@ const EXPORTS = [
 
 export default async function Settings() {
   const user = await requireOwner();
-  const staff = await all<{ id: number; name: string; email: string }>(
-    "SELECT id, name, email FROM users WHERE owner_id = ? ORDER BY name",
+  const staff = await all<{ id: number; name: string; email: string; manager: number }>(
+    "SELECT id, name, email, manager FROM users WHERE owner_id = ? ORDER BY name",
     [user.shop_id],
   );
   return (
@@ -34,16 +34,30 @@ export default async function Settings() {
         <div>
           <section>
             <h2>Staff</h2>
-            <p>Staff can log sales and returns and look up products. They can't see buy prices, profit or reports.</p>
+            <p><b>Staff</b> log sales and returns and look up products. They can&apos;t see buy prices.</p>
+            <p>
+              <b>Managers</b> also log purchases and damaged stock, add and edit products, and handle credit, expenses
+              and cash closing.
+            </p>
+            <p>Only you can see profit and reports, change or delete past entries, and open these settings.</p>
             {staff.length > 0 && (
               <ul className="low-list lined">
                 {staff.map((person) => (
                   <li key={person.id}>
-                    <span>{person.name} <small>{person.email}</small></span>
-                    <DeleteButton id={person.id} action={removeStaff} label={`Remove ${person.name}`}
-                      confirmText={`Remove ${person.name}? They'll be signed out and can't sign in again. Sales they logged stay.`}>
-                      Remove
-                    </DeleteButton>
+                    <span>{person.name} <small>{person.email}, {person.manager ? "manager" : "staff"}</small></span>
+                    <span className="item-tools">
+                      <DeleteButton id={person.id} action={setManager.bind(null, !person.manager)} className="quiet"
+                        label={`Make ${person.name} ${person.manager ? "staff" : "a manager"}`}
+                        confirmText={person.manager
+                          ? `Make ${person.name} staff? They'll only be able to log sales and returns.`
+                          : `Make ${person.name} a manager? They'll see buy prices, credit, expenses and cash.`}>
+                        {person.manager ? "Make staff" : "Make manager"}
+                      </DeleteButton>
+                      <DeleteButton id={person.id} action={removeStaff} label={`Remove ${person.name}`}
+                        confirmText={`Remove ${person.name}? They'll be signed out and can't sign in again. Sales they logged stay.`}>
+                        Remove
+                      </DeleteButton>
+                    </span>
                   </li>
                 ))}
               </ul>

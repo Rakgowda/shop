@@ -9,7 +9,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     <div className="frame">
       <header className="bar">
         <Link href="/" className="shop-name">{user.shop_name}</Link>
-        <Nav owner={user.role === "owner"} />
+        <Nav role={user.role} />
         <form action={signOut}><button>Sign out</button></form>
       </header>
       <main className="page">{children}</main>

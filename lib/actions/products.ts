@@ -3,7 +3,7 @@
 import type { Transaction } from "@libsql/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireOwner } from "../auth";
+import { requireManager, requireOwner } from "../auth";
 import { saveBill } from "../bills";
 import { parseCsv } from "../csv";
 import { all, Problem, run, write } from "../db";
@@ -115,7 +115,7 @@ async function savePhoto(tx: Transaction, id: number, data: Uint8Array<ArrayBuff
 }
 
 export async function createProduct(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   let id = 0;
   const result = await attempt(async () => {
     const fields = readFields((name) => text(form, name, 2000));
@@ -137,7 +137,7 @@ export async function createProduct(form: FormData): Promise<Result> {
 }
 
 export async function updateProduct(form: FormData): Promise<Result> {
-  const user = await requireOwner();
+  const user = await requireManager();
   return attempt(async () => {
     const id = Number(form.get("id"));
     const fields = readFields((name) => text(form, name, 2000));

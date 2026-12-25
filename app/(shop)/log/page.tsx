@@ -5,7 +5,7 @@ import { Periods } from "@/components/periods";
 import { requireUser } from "@/lib/auth";
 import { isDate, today } from "@/lib/format";
 import { listBills, listProducts } from "@/lib/queries";
-import { isKind, KIND_LABEL, KINDS, STAFF_KINDS } from "@/lib/types";
+import { isKind, KIND_LABEL, kindsFor } from "@/lib/types";
 
 export const metadata = { title: "Log" };
 
@@ -14,7 +14,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export default async function Log({ searchParams }: Props) {
   const user = await requireUser();
-  const allowed = user.role === "owner" ? [...KINDS] : STAFF_KINDS;
+  const allowed = kindsFor(user);
   const query = await searchParams;
   const get = (name: string) => (typeof query[name] === "string" ? query[name] : "");
   const digits = (name: string) => (/^\d{1,9}$/.test(get(name)) ? Number(get(name)) : undefined);

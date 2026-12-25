@@ -1,10 +1,10 @@
 import { ProductForm } from "@/components/product-form";
-import { requireOwner } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 
 export const metadata = { title: "Add product" };
 
 export default async function NewProduct() {
-  await requireOwner();
+  await requireManager();
   return (
     <div className="narrow">
       <h1>Add product</h1>

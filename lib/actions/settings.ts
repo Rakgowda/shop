@@ -28,6 +28,7 @@ export async function addStaff(form: FormData): Promise<Result> {
   const name = text(form, "name", 80);
   const email = text(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
+  const manager = text(form, "role") === "manager";
   if (!name) return { error: "Enter their name." };
   if (!isEmail(email)) return { error: "Enter a valid email address." };
   const weak = passwordError(password);
@@ -35,16 +36,24 @@ export async function addStaff(form: FormData): Promise<Result> {
   try {
     // Shop name, currency and time zone always come from the owner's account.
     await run(
-      `INSERT INTO users (owner_id, name, email, password, shop_name, currency, timezone)
-       VALUES (?, ?, ?, ?, '', '', '')`,
-      [user.shop_id, name, email, await hashPassword(password)],
+      `INSERT INTO users (owner_id, name, email, password, manager, shop_name, currency, timezone)
+       VALUES (?, ?, ?, ?, ?, '', '', '')`,
+      [user.shop_id, name, email, await hashPassword(password), manager ? 1 : 0],
     );
   } catch (error) {
     if (isUniqueError(error)) return { error: "That email already has an account." };
     throw error;
   }
   revalidatePath("/settings");
-  return { message: `${name} can now sign in with ${email}.` };
+  return { message: `${name} can now sign in with ${email}${manager ? " as a manager" : ""}.` };
+}
+
+/** Applies from the next page they open or button they press. */
+export async function setManager(manager: boolean, id: number): Promise<Result> {
+  const user = await requireOwner();
+  await run("UPDATE users SET manager = ? WHERE id = ? AND owner_id = ?", [manager === true ? 1 : 0, Number(id), user.shop_id]);
+  revalidatePath("/settings");
+  return {};
 }
 
 export async function removeStaff(id: number): Promise<Result> {

@@ -2,8 +2,6 @@ export type Result = { error?: string; message?: string; billId?: number };
 
 export const KINDS = ["sell", "buy", "return", "damage"] as const;
 export type Kind = (typeof KINDS)[number];
-/** What staff may log and see. */
-export const STAFF_KINDS: Kind[] = ["sell", "return"];
 export const isKind = (value: unknown): value is Kind => KINDS.includes(value as Kind);
 
 export const KIND_LABEL: Record<Kind, string> = {
@@ -25,7 +23,7 @@ export type User = {
   account_id: number;
   /** The owner's account, which all of the shop's records belong to. */
   shop_id: number;
-  role: "owner" | "staff";
+  role: "owner" | "manager" | "staff";
   name: string;
   email: string;
   shop_name: string;
@@ -36,6 +34,11 @@ export type User = {
   tax_number: string;
   upi_id: string;
 };
+
+/** Owners and managers. Staff only sell, and never see buy prices. */
+export const canManage = (user: User) => user.role !== "staff";
+/** What this person may log and see. */
+export const kindsFor = (user: User): Kind[] => (canManage(user) ? [...KINDS] : ["sell", "return"]);
 
 export type Product = {
   id: number;
@@ -62,6 +65,9 @@ export type Product = {
   earned: number;
   profit: number;
 };
+
+/** What the edit form needs. What the product earned must not reach a manager's browser. */
+export type ProductDetails = Omit<Product, "sold" | "spent" | "earned" | "profit">;
 
 /** What the log form needs. Buy prices are left out for staff. */
 export type FormProduct = Pick<
@@ -130,7 +136,7 @@ export type Person = Pick<Party, "kind" | "name" | "tax_number">;
 /** Names to suggest while typing. Staff only deal with customers. */
 export function forPeople(parties: Party[], user: User): Person[] {
   return parties
-    .filter((party) => user.role === "owner" || party.kind === "customer")
+    .filter((party) => canManage(user) || party.kind === "customer")
     .map(({ kind, name, tax_number }) => ({ kind, name, tax_number }));
 }
 
@@ -145,6 +151,6 @@ export function forForm(products: Product[], user: User): FormProduct[] {
     tax_rate: p.tax_rate,
     bag_tare: p.bag_tare,
     stock: p.stock,
-    buy_price: user.role === "owner" ? p.buy_price : null,
+    buy_price: canManage(user) ? p.buy_price : null,
   }));
 }

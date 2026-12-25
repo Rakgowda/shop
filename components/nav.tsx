@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
+import type { User } from "@/lib/types";
 import { Icon, type IconName } from "./icons";
 
 type Item = [href: string, label: string, icon: IconName];
@@ -20,13 +21,16 @@ const OWNER_LINKS: Item[] = [
   ["/reports", "Reports", "reports"],
   ["/settings", "Settings", "settings"],
 ];
+const OWNER_ONLY = ["/items", "/reports", "/settings"];
+const MANAGER_LINKS = OWNER_LINKS.filter(([href]) => !OWNER_ONLY.includes(href));
+const LINKS = { owner: OWNER_LINKS, manager: MANAGER_LINKS, staff: STAFF_LINKS };
 /** How many links fit in the bar under a phone screen, next to "More". */
 const TABS = 4;
 
-export function Nav({ owner }: { owner: boolean }) {
+export function Nav({ role }: { role: User["role"] }) {
   const path = usePathname();
   const more = useRef<HTMLDialogElement>(null);
-  const links = owner ? OWNER_LINKS : STAFF_LINKS;
+  const links = LINKS[role];
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const link = ([href, label, icon]: Item) => (
     <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}

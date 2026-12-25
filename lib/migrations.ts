@@ -183,4 +183,8 @@ export const MIGRATIONS: string[][] = [
     // One empty bag of this product, filled in when weighing starts. 0 when not set.
     "ALTER TABLE products ADD COLUMN bag_tare INTEGER NOT NULL DEFAULT 0",
   ],
+  [
+    // 1 for a staff account with the manager role. Means nothing on an owner's account.
+    "ALTER TABLE users ADD COLUMN manager INTEGER NOT NULL DEFAULT 0",
+  ],
 ];

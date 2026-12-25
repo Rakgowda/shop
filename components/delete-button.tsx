@@ -8,15 +8,16 @@ type Props = {
   action: (id: number) => Promise<Result>;
   confirmText: string;
   label: string;
+  className?: string;
   children: React.ReactNode;
 };
 
-export function DeleteButton({ id, action, confirmText, label, children }: Props) {
+export function DeleteButton({ id, action, confirmText, label, className = "delete", children }: Props) {
   const [pending, start] = useTransition();
   return (
     <button
       type="button"
-      className="delete"
+      className={className}
       aria-label={label}
       disabled={pending}
       onClick={() => {

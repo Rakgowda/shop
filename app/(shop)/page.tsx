@@ -5,12 +5,13 @@ import { Stock } from "@/components/stock";
 import { requireUser } from "@/lib/auth";
 import { displayDate, money, quantity, today } from "@/lib/format";
 import { listBills, listExpiring, listParties, listProducts, monthRange, report, soon } from "@/lib/queries";
-import { forForm, forPeople, KINDS, payee, STAFF_KINDS } from "@/lib/types";
+import { canManage, forForm, forPeople, kindsFor, payee } from "@/lib/types";
 
 export default async function Home() {
   const user = await requireUser();
   const owner = user.role === "owner";
-  const kinds = owner ? [...KINDS] : STAFF_KINDS;
+  const manages = canManage(user);
+  const kinds = kindsFor(user);
   const date = today(user.timezone);
   const { from, to } = monthRange(date);
   const [products, bills, parties, expiring, month, day] = await Promise.all([
@@ -25,12 +26,12 @@ export default async function Home() {
   if (!products.length)
     return (
       <div className="empty">
-        <h1>{owner ? "Add your first product" : "No products yet"}</h1>
-        <p>Once a product is here, you can log every time you {owner ? "buy or sell" : "sell"} it.</p>
-        {owner && (
+        <h1>{manages ? "Add your first product" : "No products yet"}</h1>
+        <p>Once a product is here, you can log every time you {manages ? "buy or sell" : "sell"} it.</p>
+        {manages && (
           <p className="actions">
             <Link href="/products/new" className="button primary">Add product</Link>
-            <Link href="/settings#import" className="button">Import a list</Link>
+            {owner && <Link href="/settings#import" className="button">Import a list</Link>}
           </p>
         )}
       </div>
@@ -42,7 +43,7 @@ export default async function Home() {
   return (
     <div className="split">
       <section>
-        <h1>{owner ? "Log a buy or sell" : "Log a sale"}</h1>
+        <h1>{manages ? "Log a buy or sell" : "Log a sale"}</h1>
         <LogForm products={forForm(products, user)} people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id}
           today={date} kinds={kinds} recent={recent} />
       </section>

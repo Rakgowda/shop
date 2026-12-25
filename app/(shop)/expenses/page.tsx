@@ -2,7 +2,7 @@ import Form from "next/form";
 import { DeleteButton } from "@/components/delete-button";
 import { ExpenseForm } from "@/components/owner-forms";
 import { deleteExpense } from "@/lib/actions/money";
-import { requireOwner } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { addDays, displayDate, isDate, money, monthStart, today } from "@/lib/format";
 import { listExpenses } from "@/lib/queries";
 
@@ -11,7 +11,7 @@ export const metadata = { title: "Expenses" };
 type Props = { searchParams: Promise<{ month?: string | string[] }> };
 
 export default async function Expenses({ searchParams }: Props) {
-  const user = await requireOwner();
+  const user = await requireManager();
   const { month } = await searchParams;
   const date = today(user.timezone);
   const from = typeof month === "string" && isDate(`${month}-01`) ? `${month}-01` : monthStart(date);
@@ -39,10 +39,12 @@ export default async function Expenses({ searchParams }: Props) {
                 </span>
                 <span>
                   <strong>{money(expense.amount, user.currency)}</strong>{" "}
-                  <DeleteButton id={expense.id} action={deleteExpense} label={`Delete expense: ${expense.category}`}
-                    confirmText={`Delete this ${money(expense.amount, user.currency)} expense?`}>
-                    Delete
-                  </DeleteButton>
+                  {user.role === "owner" && (
+                    <DeleteButton id={expense.id} action={deleteExpense} label={`Delete expense: ${expense.category}`}
+                      confirmText={`Delete this ${money(expense.amount, user.currency)} expense?`}>
+                      Delete
+                    </DeleteButton>
+                  )}
                 </span>
               </li>
             ))}

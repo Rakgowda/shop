@@ -4,6 +4,7 @@ import { Stock } from "@/components/stock";
 import { requireUser } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { listProducts } from "@/lib/queries";
+import { canManage } from "@/lib/types";
 
 export const metadata = { title: "Products" };
 
@@ -20,7 +21,7 @@ export default async function Products({ searchParams }: Props) {
     <>
       <div className="heading">
         <h1>{showRemoved ? "Removed products" : "Products"}</h1>
-        {owner && !showRemoved && <Link href="/products/new" className="button primary">Add product</Link>}
+        {canManage(user) && !showRemoved && <Link href="/products/new" className="button primary">Add product</Link>}
       </div>
       <Form action="/products" className="filters search">
         {showRemoved && <input type="hidden" name="removed" value="1" />}

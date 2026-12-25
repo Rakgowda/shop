@@ -10,7 +10,7 @@ import { all, Problem, write } from "../db";
 import { attempt, readDate, readMethod, readTaxNumber, text } from "../forms";
 import { isDate, lineTotal, parseMoney, parseQty } from "../format";
 import { isGst, stateName, stateOf } from "../india";
-import { isKind, KIND_LABEL, STAFF_KINDS, type Kind, type Result, type User } from "../types";
+import { isKind, KIND_LABEL, kindsFor, type Kind, type Result, type User } from "../types";
 
 function readBill(form: FormData, user: User, kind: Kind, editing = false): BillInput {
   const column = (name: string) => form.getAll(name).map((value) => String(value).trim());
@@ -76,7 +76,7 @@ export async function logBill(form: FormData): Promise<Result> {
   const user = await requireUser();
   return attempt(async () => {
     const kind = text(form, "kind");
-    if (!isKind(kind) || (user.role === "staff" && !STAFF_KINDS.includes(kind)))
+    if (!isKind(kind) || !kindsFor(user).includes(kind))
       throw new Problem("Choose what you're logging.");
     const input = readBill(form, user, kind);
     const billId = await write((tx) => saveBill(tx, user, input));

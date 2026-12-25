@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createProduct, updateProduct } from "@/lib/actions/products";
 import { moneyInput, qtyInput } from "@/lib/format";
-import type { Product, Result } from "@/lib/types";
+import type { ProductDetails, Result } from "@/lib/types";
 import { Feedback } from "./feedback";
 import { ScanButton } from "./scan";
 import { useSubmit } from "./use-submit";
@@ -36,7 +36,7 @@ const withPhoto = (action: (form: FormData) => Promise<Result>) => async (form: 
   return action(form);
 };
 
-export function ProductForm({ product }: { product?: Product }) {
+export function ProductForm({ product }: { product?: ProductDetails }) {
   const { result, pending, onSubmit } = useSubmit(
     withPhoto(product ? updateProduct : createProduct),
     (form) => {

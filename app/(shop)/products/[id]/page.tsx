@@ -9,24 +9,25 @@ import { removeProduct, restoreProduct } from "@/lib/actions/products";
 import { requireUser } from "@/lib/auth";
 import { money, percent, quantity, taxName, today } from "@/lib/format";
 import { getProduct, listBills, listParties, listProducts } from "@/lib/queries";
-import { forForm, forPeople, KINDS, payee, STAFF_KINDS } from "@/lib/types";
+import { canManage, forForm, forPeople, kindsFor, payee } from "@/lib/types";
 
 export const metadata = { title: "Product" };
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const owner = user.role === "owner";
-  const kinds = owner ? [...KINDS] : STAFF_KINDS;
+  const manages = canManage(user);
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
   const product = await getProduct(user.shop_id, Number(id));
   if (!product || (product.archived && !owner)) notFound();
   const [bills, products, parties] = await Promise.all([
-    listBills(user.shop_id, { product: product.id, kinds }, 10),
+    listBills(user.shop_id, { product: product.id, kinds: kindsFor(user) }, 10),
     listProducts(user.shop_id),
     listParties(user.shop_id),
   ]);
   const cash = (value: number) => money(value, user.currency);
+  const { sold, spent, earned, profit, ...details } = product;
 
   return (
     <>
@@ -55,11 +56,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </form>
           ) : (
             <>
-              <h2>{owner ? "Log a buy or sell" : "Log a sale"}</h2>
+              <h2>{manages ? "Log a buy or sell" : "Log a sale"}</h2>
               {/* Remount when saved prices change so the form picks up the new ones.
                   Keys are sent to the browser, so staff must not get the buy price in one. */}
-              <LogForm key={owner ? `${product.buy_price}-${product.sell_price}` : product.sell_price} products={forForm(products, user)}
-                people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id} today={today(user.timezone)} kinds={kinds}
+              <LogForm key={manages ? `${product.buy_price}-${product.sell_price}` : product.sell_price} products={forForm(products, user)}
+                people={forPeople(parties, user)} shop={payee(user)} userId={user.account_id} today={today(user.timezone)} kinds={kindsFor(user)}
                 preset={product.id} />
             </>
           )}
@@ -69,9 +70,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <section>
               <h2>All time</h2>
               <dl className="figures">
-                <div><dt>Sold ({quantity(product.sold)} {product.unit})</dt><dd>{cash(product.earned)}</dd></div>
-                <div><dt>Bought</dt><dd>{cash(product.spent)}</dd></div>
-                <div><dt>Profit</dt><dd>{cash(product.profit)}</dd></div>
+                <div><dt>Sold ({quantity(sold)} {product.unit})</dt><dd>{cash(earned)}</dd></div>
+                <div><dt>Bought</dt><dd>{cash(spent)}</dd></div>
+                <div><dt>Profit</dt><dd>{cash(profit)}</dd></div>
               </dl>
             </section>
           )}
@@ -84,15 +85,17 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               ? <BillList bills={bills} currency={user.currency} today={today(user.timezone)} />
               : <p>Nothing logged for this product yet.</p>}
           </section>
-          {owner && !product.archived && (
+          {manages && !product.archived && (
             <section>
               <details>
                 <summary>Edit product details</summary>
-                <ProductForm product={product} />
-                <DeleteButton id={product.id} action={removeProduct} label={`Remove ${product.name}`}
-                  confirmText={`Remove ${product.name} from your products? Entries already logged stay in the log.`}>
-                  Remove product
-                </DeleteButton>
+                <ProductForm product={details} />
+                {owner && (
+                  <DeleteButton id={product.id} action={removeProduct} label={`Remove ${product.name}`}
+                    confirmText={`Remove ${product.name} from your products? Entries already logged stay in the log.`}>
+                    Remove product
+                  </DeleteButton>
+                )}
               </details>
             </section>
           )}

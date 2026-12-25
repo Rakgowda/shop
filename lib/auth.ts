@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { all, run, write } from "./db";
-import type { User } from "./types";
+import { canManage, type User } from "./types";
 
 const COOKIE = "shop_session";
 const SESSION_DAYS = 30;
@@ -54,7 +54,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   if (!token) return null;
   const [user] = await all<User>(
     `SELECT u.id AS account_id, o.id AS shop_id,
-       CASE WHEN u.owner_id IS NULL THEN 'owner' ELSE 'staff' END AS role,
+       CASE WHEN u.owner_id IS NULL THEN 'owner' WHEN u.manager THEN 'manager' ELSE 'staff' END AS role,
        u.name, u.email, o.shop_name, o.currency, o.timezone, o.address, o.phone, o.tax_number, o.upi_id
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -69,7 +69,14 @@ export async function requireUser(): Promise<User> {
   return (await currentUser()) ?? redirect("/signin");
 }
 
-/** For anything staff shouldn't see or change. */
+/** For running the shop day to day, without seeing profit. */
+export async function requireManager(): Promise<User> {
+  const user = await requireUser();
+  if (!canManage(user)) redirect("/");
+  return user;
+}
+
+/** For profit, settings, and anything that changes or removes past records. */
 export async function requireOwner(): Promise<User> {
   const user = await requireUser();
   if (user.role !== "owner") redirect("/");

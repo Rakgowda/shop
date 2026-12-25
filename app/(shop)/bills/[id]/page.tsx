@@ -11,7 +11,7 @@ import { displayDate, money, quantity } from "@/lib/format";
 import { isGst, stateName, stateOf } from "@/lib/india";
 import { getParty, listBills } from "@/lib/queries";
 import { billTitle, taxRows, whatsAppLink } from "@/lib/receipt";
-import { methodName, payee, STAFF_KINDS } from "@/lib/types";
+import { canManage, kindsFor, methodName, payee } from "@/lib/types";
 
 export const metadata = { title: "Bill" };
 
@@ -22,7 +22,7 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
   if (!/^\d{1,15}$/.test(id)) notFound();
   const [bill] = await listBills(
     user.shop_id,
-    { id: Number(id), kinds: owner ? undefined : STAFF_KINDS },
+    { id: Number(id), kinds: kindsFor(user) },
     1,
   );
   if (!bill) notFound();
@@ -64,7 +64,7 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
           {displayDate(bill.date)}
           {bill.party && (
             <><br />{bill.kind === "buy" ? "Supplier" : "Customer"}:{" "}
-              {owner ? <Link href={`/credit/${bill.party_id}`}>{bill.party}</Link> : bill.party}</>
+              {canManage(user) ? <Link href={`/credit/${bill.party_id}`}>{bill.party}</Link> : bill.party}</>
           )}
           {bill.party_tax_number && <><br />{bill.kind === "buy" ? "Supplier" : "Customer"} GSTIN: {bill.party_tax_number}</>}
           {gst && user.tax_number && bill.kind !== "damage" && place && (

@@ -129,6 +129,13 @@ export function StaffForm() {
           <input name="password" type="password" minLength={8} autoComplete="new-password" required />
           <small>At least 8 characters. Share it with them yourself.</small>
         </label>
+        <label className="wide">
+          Role
+          <select name="role" defaultValue="staff">
+            <option value="staff">Staff</option>
+            <option value="manager">Manager</option>
+          </select>
+        </label>
       </div>
       <Feedback result={result} />
       <button className="primary" disabled={pending}>Add staff member</button>

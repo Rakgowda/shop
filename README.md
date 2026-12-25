@@ -45,6 +45,7 @@ If the username or password has special characters, URL-encode them (`@` becomes
 - Find products with a barcode scanner or the phone camera (the camera needs https, or localhost)
 - Import products from CSV, and export everything to CSV
 - Staff accounts that can log sales and returns but not see buy prices or profit
+- Managers, who also log purchases, edit products and handle credit, expenses and cash closing, but don't see profit or change past entries
 
 ## How the numbers work
 

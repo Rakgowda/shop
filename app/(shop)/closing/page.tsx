@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DeleteButton } from "@/components/delete-button";
 import { ClosingForm, Difference } from "@/components/owner-forms";
 import { deleteClosing } from "@/lib/actions/money";
-import { requireOwner } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { closingFor, listClosings } from "@/lib/closing";
 import { displayDate, isDate, money, today } from "@/lib/format";
 import { METHODS, methodName } from "@/lib/types";
@@ -14,7 +14,7 @@ const SOURCES = ["Sales", "Credit collected", "Refunds", "Purchases", "Paid to s
 type Props = { searchParams: Promise<{ date?: string | string[] }> };
 
 export default async function ClosingPage({ searchParams }: Props) {
-  const user = await requireOwner();
+  const user = await requireManager();
   const query = await searchParams;
   const now = today(user.timezone);
   const date = typeof query.date === "string" && isDate(query.date) && query.date <= now ? query.date : now;
@@ -80,10 +80,12 @@ export default async function ClosingPage({ searchParams }: Props) {
                         <td>{cash(closing.expected)}</td><td>{cash(closing.counted)}</td><td>{cash(closing.taken)}</td>
                         <td><Difference amount={closing.counted - closing.expected} currency={user.currency} /></td>
                         <td>
-                          <DeleteButton id={closing.id} action={deleteClosing} label={`Delete closing for ${displayDate(closing.date)}`}
-                            confirmText={`Delete the closing for ${displayDate(closing.date)}? Your entries stay, and the next closing will cover this day too.`}>
-                            Delete
-                          </DeleteButton>
+                          {user.role === "owner" && (
+                            <DeleteButton id={closing.id} action={deleteClosing} label={`Delete closing for ${displayDate(closing.date)}`}
+                              confirmText={`Delete the closing for ${displayDate(closing.date)}? Your entries stay, and the next closing will cover this day too.`}>
+                              Delete
+                            </DeleteButton>
+                          )}
                         </td>
                       </tr>
                     ))}

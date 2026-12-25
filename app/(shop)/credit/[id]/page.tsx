@@ -5,7 +5,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { PartyForm, PaymentForm } from "@/components/owner-forms";
 import { UpiCode } from "@/components/qr";
 import { deletePayment } from "@/lib/actions/money";
-import { requireOwner } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { displayDate, money, today } from "@/lib/format";
 import { isGst } from "@/lib/india";
 import { getParty, listBills, listPayments } from "@/lib/queries";
@@ -14,7 +14,7 @@ import { methodName, payee } from "@/lib/types";
 export const metadata = { title: "Credit" };
 
 export default async function PartyPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireOwner();
+  const user = await requireManager();
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
   const party = await getParty(user.shop_id, Number(id));
@@ -56,10 +56,12 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
                     )}</span>
                     <span>
                       <strong>{cash(payment.amount)}</strong>{" "}
-                      <DeleteButton id={payment.id} action={deletePayment} label={`Delete payment of ${cash(payment.amount)}`}
-                        confirmText={`Delete this payment of ${cash(payment.amount)}? It will be owed again.`}>
-                        Delete
-                      </DeleteButton>
+                      {user.role === "owner" && (
+                        <DeleteButton id={payment.id} action={deletePayment} label={`Delete payment of ${cash(payment.amount)}`}
+                          confirmText={`Delete this payment of ${cash(payment.amount)}? It will be owed again.`}>
+                          Delete
+                        </DeleteButton>
+                      )}
                     </span>
                   </li>
                 ))}

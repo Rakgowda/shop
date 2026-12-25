@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireOwner } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { listParties } from "@/lib/queries";
 import type { Party } from "@/lib/types";
@@ -7,7 +7,7 @@ import type { Party } from "@/lib/types";
 export const metadata = { title: "Credit" };
 
 export default async function Credit() {
-  const user = await requireOwner();
+  const user = await requireManager();
   const parties = await listParties(user.shop_id);
   const side = (kind: Party["kind"], title: string, empty: string) => {
     const people = parties.filter((party) => party.kind === kind);
