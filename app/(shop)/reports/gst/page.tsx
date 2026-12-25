@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { addDays, isDate, money, monthStart, percent, quantity, today } from "@/lib/format";
@@ -59,10 +59,10 @@ export default async function GstPage({ searchParams }: Props) {
     <>
       <p><Link href="/reports">All reports</Link></p>
       <h1>Monthly GST summary</h1>
-      <Form key={month} action="/reports/gst" className="filters">
+      <SearchForm key={month} action="/reports/gst" className="filters">
         <label>Month<input type="month" name="month" defaultValue={month} required /></label>
         <button>Show</button>
-      </Form>
+      </SearchForm>
       <section>
         <dl className="figures">
           <div><dt>GST on sales</dt><dd>{cash(tax(sales))}</dd></div>

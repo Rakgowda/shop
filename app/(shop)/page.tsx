@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BillList } from "@/components/bill-list";
 import { LogForm } from "@/components/log-form";
 import { ShortList } from "@/components/more";

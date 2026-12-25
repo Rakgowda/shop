@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import type { User } from "@/lib/types";

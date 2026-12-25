@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { LogForm } from "@/components/log-form";
 import { requireOwner } from "@/lib/auth";

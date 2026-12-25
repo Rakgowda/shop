@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { Chips } from "@/components/chips";
 import { Filters, Panel } from "@/components/more";
 import { SalesChart } from "@/components/sales-chart";
@@ -67,7 +67,7 @@ export default async function Reports({ searchParams }: Props) {
         ))}
       </Chips>
       <Filters key={`${from}${to}${group}`} open={!presets.some(([, start, end, by]) => start === from && end === to && by === group)}>
-        <Form action="/reports" className="filters">
+        <SearchForm action="/reports" className="filters">
           <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
           <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
           <label>
@@ -77,7 +77,7 @@ export default async function Reports({ searchParams }: Props) {
             </select>
           </label>
           <button>Show</button>
-        </Form>
+        </SearchForm>
       </Filters>
 
       <section>

@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { DeleteButton } from "@/components/delete-button";
 import { ClosingForm, Difference } from "@/components/owner-forms";
 import { deleteClosing } from "@/lib/actions/money";
@@ -34,10 +34,10 @@ export default async function ClosingPage({ searchParams }: Props) {
   return (
     <>
       <h1>Cash closing</h1>
-      <Form key={date} action="/closing" className="filters">
+      <SearchForm key={date} action="/closing" className="filters">
         <label>Day<input type="date" name="date" max={now} defaultValue={date} required /></label>
         <button>Show</button>
-      </Form>
+      </SearchForm>
       <div className="split">
         <section>
           <h2>{current ? `Closed ${displayDate(date)}` : `Close ${displayDate(date)}`}</h2>

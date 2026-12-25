@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import { addDays, bucketOf, monthStart } from "@/lib/format";
 import { Chips } from "./chips";
 

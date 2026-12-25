@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { BillList } from "@/components/bill-list";
 import { Filters } from "@/components/more";
 import { isPeriod, Periods } from "@/components/periods";
@@ -47,7 +47,7 @@ export default async function Log({ searchParams }: Props) {
       <h1>Log</h1>
       <Periods today={date} from={filter.from} to={filter.to} href={(from, to) => link({ from, to })} />
       <Filters key={JSON.stringify({ ...filter, kind })} open={Boolean(filter.product || kind || ((filter.from || filter.to) && !isPeriod(date, filter.from, filter.to)))}>
-        <Form action="/log" className="filters">
+        <SearchForm action="/log" className="filters">
           <label>
             Product
             <select name="product" defaultValue={filter.product ?? ""}>
@@ -65,7 +65,7 @@ export default async function Log({ searchParams }: Props) {
           <label>From<input type="date" name="from" defaultValue={filter.from} /></label>
           <label>To<input type="date" name="to" defaultValue={filter.to} /></label>
           <button>Filter</button>
-        </Form>
+        </SearchForm>
       </Filters>
       {filtered && <p><Link href="/log">Clear filters</Link></p>}
       {bills.length ? (

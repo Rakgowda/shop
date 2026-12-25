@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { Stock } from "@/components/stock";
 import { requireUser } from "@/lib/auth";
 import { money } from "@/lib/format";
@@ -23,14 +23,14 @@ export default async function Products({ searchParams }: Props) {
         <h1>{showRemoved ? "Removed products" : "Products"}</h1>
         {canManage(user) && !showRemoved && <Link href="/products/new" className="button primary">Add product</Link>}
       </div>
-      <Form action="/products" className="filters search">
+      <SearchForm action="/products" className="filters search">
         {showRemoved && <input type="hidden" name="removed" value="1" />}
         <label>
           Search by name, code or category
           <input type="search" name="q" defaultValue={search} />
         </label>
         <button>Search</button>
-      </Form>
+      </SearchForm>
       {products.length ? (
         <ul className="shelf">
           {products.map((p) => (

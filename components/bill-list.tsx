@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import { countBags, unpackBags } from "@/lib/bags";
 import { addDays, displayDate, money, quantity } from "@/lib/format";
 import { KIND_LABEL, type Bill, type Kind } from "@/lib/types";

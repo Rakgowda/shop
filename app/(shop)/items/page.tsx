@@ -1,5 +1,5 @@
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import Link from "@/components/link";
 import { Filters } from "@/components/more";
 import { isPeriod, Periods } from "@/components/periods";
 import { requireOwner } from "@/lib/auth";
@@ -52,7 +52,7 @@ export default async function Items({ searchParams }: Props) {
       <h1>Items bought and sold</h1>
       <Periods today={date} from={from} to={to} href={(start, end) => `/items?${address(start, end)}`} />
       <Filters key={String(address(from, to))} open={Boolean(product || category || !isPeriod(date, from, to))}>
-        <Form action="/items" className="filters">
+        <SearchForm action="/items" className="filters">
           <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>
           <label>To<input type="date" name="to" max={date} defaultValue={to} /></label>
           <label>
@@ -74,7 +74,7 @@ export default async function Items({ searchParams }: Props) {
           )}
           <button>Show</button>
           {(product || category) && <Link href={`/items?from=${from}&to=${to}`}>All items</Link>}
-        </Form>
+        </SearchForm>
       </Filters>
 
       <section>

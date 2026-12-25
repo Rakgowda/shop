@@ -1,4 +1,4 @@
-import Form from "next/form";
+import { SearchForm } from "@/components/search-form";
 import { DeleteButton } from "@/components/delete-button";
 import { ExpenseForm } from "@/components/owner-forms";
 import { deleteExpense } from "@/lib/actions/money";
@@ -24,10 +24,10 @@ export default async function Expenses({ searchParams }: Props) {
         <ExpenseForm today={date} currency={user.currency} categories={[...new Set(expenses.map((expense) => expense.category))]} />
       </section>
       <section>
-        <Form key={from} action="/expenses" className="filters">
+        <SearchForm key={from} action="/expenses" className="filters">
           <label>Month<input type="month" name="month" defaultValue={from.slice(0, 7)} required /></label>
           <button>Show</button>
-        </Form>
+        </SearchForm>
         <p className="big">{money(total, user.currency)}</p>
         {expenses.length ? (
           <ul className="low-list lined">

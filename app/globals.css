@@ -67,7 +67,25 @@ button, .button {
 }
 button:hover, .button:hover { border-color: var(--ink); }
 .primary { background: var(--main); border-color: var(--main); color: #fff; }
-button:disabled { opacity: 0.6; cursor: progress; }
+/* Buttons are only disabled while they work. A spinner takes the words' place, so nothing moves. */
+button:disabled { position: relative; cursor: progress; animation: hide-words 0s 0.2s forwards; }
+button:disabled::after, .loader > span::before {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid color-mix(in srgb, var(--spinner, var(--main)) 30%, transparent);
+  border-top-color: var(--spinner, var(--main));
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+button:disabled::after { position: absolute; inset: 0; margin: auto; opacity: 0; animation: spin 0.8s linear infinite, appear 0s 0.2s forwards; }
+.primary:disabled, .bag-entry button:disabled { --spinner: #fff; }
+@keyframes hide-words { to { color: transparent; text-decoration-color: transparent; } }
+@keyframes appear { to { opacity: 1; } }
+@keyframes spin { to { rotate: 1turn; } }
+a:has(> .waiting) { opacity: 0.55; }
+.loader { position: fixed; z-index: 4; inset: calc(0.75rem + env(safe-area-inset-top)) 0 auto; display: grid; justify-items: center; pointer-events: none; }
+.loader > span { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 1.1rem 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 999px; background: var(--counter); box-shadow: 0 0.25rem 1rem rgb(23 56 63 / 0.18); font-weight: 600; }
 .quiet, .delete { min-height: 2.75rem; padding: 0.25rem 0; border-color: transparent; background: none; font-weight: 500; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 0.2em; }
 .quiet:hover, .delete:hover { border-color: transparent; text-decoration-color: currentColor; }
 .delete, .danger { color: var(--alert); }
@@ -387,8 +405,12 @@ tbody th { min-width: 6.5rem; }
   .sheet[open] { animation: rise 0.18s ease-out; }
   @keyframes rise { from { transform: translateY(2rem); } }
 }
+@media (prefers-reduced-motion: reduce) {
+  /* Still turns, as that is what says it's working, but slowly. */
+  button:disabled::after, .loader > span::before { animation-duration: 3s, 0s; }
+}
 @media print {
-  .bar, .no-print { display: none; }
+  .bar, .loader, .no-print { display: none; }
   body { background: #fff; }
   .frame { display: block; }
   .page, .receipt { padding: 0; max-width: none; }
