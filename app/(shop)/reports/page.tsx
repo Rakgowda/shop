@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { Chips } from "@/components/chips";
 import { Filters, Panel } from "@/components/more";
 import { SalesChart } from "@/components/sales-chart";
 import { requireOwner } from "@/lib/auth";
@@ -59,12 +60,12 @@ export default async function Reports({ searchParams }: Props) {
         <h1>Reports</h1>
         {isGst(user.currency) && <Link href="/reports/gst">Monthly GST summary</Link>}
       </div>
-      <p className="chips">
+      <Chips>
         {presets.map(([name, start, end, by]) => (
           <Link key={name} href={`/reports?from=${start}&to=${end}&group=${by}`}
             aria-current={start === from && end === to ? "true" : undefined}>{name}</Link>
         ))}
-      </p>
+      </Chips>
       <Filters key={`${from}${to}${group}`} open={!presets.some(([, start, end, by]) => start === from && end === to && by === group)}>
         <Form action="/reports" className="filters">
           <label>From<input type="date" name="from" max={date} defaultValue={from} /></label>

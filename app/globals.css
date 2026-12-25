@@ -100,10 +100,13 @@ dialog video { display: block; width: 100%; max-height: 55vh; margin-bottom: 1re
 /* Frame: a side menu on wide screens, a bar under the thumb on phones */
 .bar { background: var(--counter); }
 .shop-name { font-size: 1.375rem; font-weight: 700; font-stretch: 88%; line-height: 1.2; text-decoration: none; overflow-wrap: anywhere; }
-.bar form button { min-height: 2.75rem; padding: 0; border-color: transparent; background: none; font-weight: 500; }
+.bar .shop-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bar form button { white-space: nowrap; min-height: 2.75rem; padding: 0; border-color: transparent; background: none; font-weight: 500; }
 .bar form button:hover { text-decoration: underline; }
 .page { min-width: 0; padding: 2rem clamp(1rem, 4vw, 3.5rem) 5rem; }
 .page > * { max-width: 74rem; }
+/* A link on its own line gets enough height for a thumb. */
+.page p > a:only-child:not(.button), .page form > a, tbody th > a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem; }
 @media (min-width: 60.01rem) {
   .frame { display: grid; grid-template-columns: 13rem minmax(0, 1fr); }
   .bar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1.5rem; height: 100vh; padding: 1.75rem 0 1rem; border-right: 1px solid var(--line); overflow-y: auto; }
@@ -177,7 +180,7 @@ dialog video { display: block; width: 100%; max-height: 55vh; margin-bottom: 1re
 .readout strong { color: var(--tone); font-size: clamp(1.75rem, 8.5vw, 2.5rem); font-weight: 700; font-stretch: 76%; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .readout .tax { font-size: 0.9375rem; }
 
-.picker { display: grid; gap: 0.75rem; }
+.picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .find { position: relative; }
 .code-row { display: flex; align-items: end; gap: 0.5rem; }
 .code-row label { flex: 1; min-width: 0; }
@@ -193,7 +196,7 @@ dialog video { display: block; width: 100%; max-height: 55vh; margin-bottom: 1re
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
 .picker .chips { margin: 0; }
 .chips > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 0.875rem; border: 1px solid var(--line); border-radius: 999px; background: var(--counter); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.picker .chips > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.picker .chips > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .chips > :hover { border-color: var(--ink); }
 .chips > [aria-current] { background: var(--tint); border-color: var(--main); color: var(--main); font-weight: 600; }
 
@@ -340,6 +343,11 @@ tbody th { min-width: 6.5rem; }
 }
 @media (max-width: 40rem) {
   h1 { font-size: 1.75rem; }
+  .switch:not(.small) { grid-auto-columns: minmax(max-content, 1fr); }
+  .item-tools { column-gap: 0.9rem; }
+  .item-tools button { font-size: 1rem; }
+  .low-list li > span > small { display: block; }
+  .receipt { padding: 1.25rem 1rem; }
   .till { margin-inline: -1rem; padding: 1rem 1rem 0; border-radius: 0; }
   .till-foot { margin-inline: -1rem; padding-inline: 1rem; border-radius: 0; }
   /* One row to swipe, so the list below stays in view. */
@@ -347,11 +355,11 @@ tbody th { min-width: 6.5rem; }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters:has(label:nth-of-type(4)) button { grid-column: 1 / -1; }
   .filters label:only-of-type { grid-column: auto; }
-  .filters.search { grid-template-columns: 1fr auto; }
+  .filters.search, .filters:has([type="month"]) { grid-template-columns: minmax(0, 1fr) auto; }
   .entries li { grid-template-columns: minmax(0, 1fr) auto; }
   .entries .kind { grid-column: 1; font-size: 0.9375rem; }
-  .entries .what { grid-column: 1; }
-  .entries strong { grid-column: 2; grid-row: 1 / span 2; align-content: center; }
+  .entries .what { grid-column: 1 / -1; }
+  .entries strong { grid-area: 1 / 2; }
 
   /* Each product becomes its own block, as seven columns don't fit. */
   .items thead { display: none; }
@@ -367,6 +375,13 @@ tbody th { min-width: 6.5rem; }
   .items .sum:not(:has(.corner)) th { grid-column: 1 / -1; }
   .items .corner { grid-area: 1 / 2; }
   .items .corner[data-label]::before { min-width: 0; }
+}
+/* A phone held sideways: the form needs the height more than the total does. */
+@media (max-height: 28rem) and (min-width: 34rem) and (max-width: 60rem) {
+  :root { --tabs: calc(2.75rem + env(safe-area-inset-bottom)); }
+  .till-foot { position: static; }
+  .tabs > a, .tabs > button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 0.35rem; }
+  .tabs > * > .icon { padding: 0.1rem 0.4rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] { animation: rise 0.18s ease-out; }
